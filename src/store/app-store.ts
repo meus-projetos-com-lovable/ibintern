@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { getAccessToken, getRefreshToken, setTokens, clearTokens } from "@/lib/api/client";
+import { BASE_URL, getAccessToken, getRefreshToken, setTokens, clearTokens } from "@/lib/api/client";
 import { auth } from "@/lib/api/endpoints";
 
 export type Role = "aluno" | "secretaria" | "coordenador";
@@ -40,7 +40,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
     // Best-effort blacklist — don't block on failure
     if (refresh) {
       fetch(
-        `${import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000"}/auth/logout/`,
+        `${BASE_URL}/auth/logout/`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
