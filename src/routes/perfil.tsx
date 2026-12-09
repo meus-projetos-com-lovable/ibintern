@@ -1,8 +1,8 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAppStore } from "@/store/app-store";
-import { AppShell, PageHeader } from "@/components/app-shell";
+import { AppShell, PageHeader, ROLE_LABEL } from "@/components/app-shell";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -20,6 +20,7 @@ import {
   Plus,
   Trash2,
   Clock,
+  Download,
 } from "lucide-react";
 import { auth, alunoGrade } from "@/lib/api/endpoints";
 import { toast } from "sonner";
@@ -66,7 +67,15 @@ export const Route = createFileRoute("/perfil")({
   component: PerfilPage,
 });
 
-function InfoRow({ icon: Icon, label, value }: { icon: React.ComponentType<{ className?: string }>; label: string; value: React.ReactNode }) {
+function InfoRow({
+  icon: Icon,
+  label,
+  value,
+}: {
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+  value: React.ReactNode;
+}) {
   return (
     <div className="flex items-start gap-3 py-2.5">
       <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
@@ -128,20 +137,41 @@ function PerfilPage() {
     },
     onError: (err: Error) => {
       toast.error(err.message || "Erro ao salvar grade horária.");
-    }
+    },
   });
 
-  useEffect(() => {
-    if (!user) navigate({ to: "/" });
-  }, [user, navigate]);
+  const [baixando, setBaixando] = useState(false);
 
-  if (!user) return null;
+  // O AppShell cuida do redirecionamento quando não há sessão.
+  if (!user) return <AppShell />;
+
+  async function baixarMeusDados() {
+    setBaixando(true);
+    try {
+      const dados = await auth.meusDados();
+      const blob = new Blob([JSON.stringify(dados, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "meus-dados-ibintern.json";
+      link.click();
+      URL.revokeObjectURL(url);
+      toast.success("Arquivo com seus dados baixado.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Não foi possível exportar seus dados.");
+    } finally {
+      setBaixando(false);
+    }
+  }
 
   const nome = meData?.nome ?? user.nome ?? user.username;
   const email = meData?.email ?? user.email;
   const matricula = meData?.matricula ?? user.username;
   const role = user.role;
-  const roleLabel = role === "aluno" ? "Aluno" : role === "secretaria" ? "Secretaria" : "Coordenador";
+  const roleLabel = ROLE_LABEL[role];
+  const aceiteEm = meData?.aceite_lgpd_em
+    ? new Date(meData.aceite_lgpd_em).toLocaleDateString("pt-BR")
+    : null;
 
   const openDialog = () => {
     const initial: Record<string, string[]> = {
@@ -177,15 +207,12 @@ function PerfilPage() {
   return (
     <AppShell>
       <div className="px-6 lg:px-10 py-8 max-w-6xl mx-auto">
-        <PageHeader
-          title="Meu Perfil"
-          description="Informações da sua conta na plataforma."
-        />
+        <PageHeader title="Meu Perfil" description="Informações da sua conta na plataforma." />
 
         {/* Header card */}
-        <Card className="p-6 mb-6 bg-gradient-to-br from-primary/5 via-card to-card">
+        <Card className="p-6 mb-6 border-l-4 border-l-brand-gold">
           <div className="flex flex-col sm:flex-row sm:items-center gap-5">
-            <div className="flex h-20 w-20 items-center justify-center rounded-full bg-primary text-primary-foreground text-2xl font-display font-semibold shadow-md">
+            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary text-primary-foreground text-xl font-display font-semibold">
               {nome.slice(0, 2).toUpperCase()}
             </div>
             <div className="flex-1 min-w-0">
@@ -207,26 +234,63 @@ function PerfilPage() {
             <InfoRow icon={GraduationCap} label="Papel" value={roleLabel} />
           </SectionCard>
 
-          <SectionCard title="Ações Rápidas">
+          <SectionCard title="Privacidade e seus dados">
+            <div className="py-3 space-y-3 text-sm">
+              <p className="text-muted-foreground">
+                {aceiteEm
+                  ? `Você aceitou os termos de uso e privacidade (versão ${meData?.versao_termos}) em ${aceiteEm}.`
+                  : "Termos de uso e privacidade ainda não aceitos."}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-2"
+                  onClick={baixarMeusDados}
+                  disabled={baixando}
+                >
+                  {baixando ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Download className="h-4 w-4" />
+                  )}
+                  Baixar meus dados
+                </Button>
+                <Button variant="ghost" size="sm" asChild>
+                  <Link to="/privacidade">Ler a política de privacidade</Link>
+                </Button>
+              </div>
+            </div>
+          </SectionCard>
+
+          <SectionCard title="Atalhos">
             <div className="pt-1 grid gap-2">
               {role === "aluno" && (
                 <Button variant="outline" className="justify-start gap-2" asChild>
-                  <a href="/dashboard/aluno"><FileText className="h-4 w-4" /> Meus Processos de Estágio</a>
+                  <a href="/dashboard/aluno">
+                    <FileText className="h-4 w-4" /> Meus Processos de Estágio
+                  </a>
                 </Button>
               )}
               {role === "secretaria" && (
                 <>
                   <Button variant="outline" className="justify-start gap-2" asChild>
-                    <a href="/inbox/avaliador"><ClipboardList className="h-4 w-4" /> Caixa de Entrada de Contratos</a>
+                    <a href="/inbox/avaliador">
+                      <ClipboardList className="h-4 w-4" /> Contratos para validar
+                    </a>
                   </Button>
                   <Button variant="outline" className="justify-start gap-2" asChild>
-                    <a href="/alunos"><User className="h-4 w-4" /> Gestão de Alunos</a>
+                    <a href="/alunos">
+                      <User className="h-4 w-4" /> Alunos
+                    </a>
                   </Button>
                 </>
               )}
               {role === "coordenador" && (
                 <Button variant="outline" className="justify-start gap-2" asChild>
-                  <a href="/inbox/coordenador"><ClipboardList className="h-4 w-4" /> Avaliar Relatórios</a>
+                  <a href="/inbox/coordenador">
+                    <ClipboardList className="h-4 w-4" /> Relatórios para avaliar
+                  </a>
                 </Button>
               )}
               <Button
@@ -251,7 +315,8 @@ function PerfilPage() {
                   <Clock className="h-5 w-5 text-primary" /> Grade Horária de Aulas
                 </h2>
                 <p className="text-sm text-muted-foreground mt-0.5">
-                  Informe seus horários de aula para que a secretaria verifique compatibilidade com seu estágio.
+                  Informe seus horários de aula para que a secretaria verifique compatibilidade com
+                  seu estágio.
                 </p>
               </div>
               <Button onClick={openDialog} className="shrink-0 gap-2">
@@ -268,13 +333,22 @@ function PerfilPage() {
                 {diasSemana.map((dia) => {
                   const slots = gradeData?.filter((s) => s.dia === dia) || [];
                   return (
-                    <Card key={dia} className="p-4 bg-muted/30 border border-border/50 flex flex-col justify-between min-h-[120px]">
+                    <Card
+                      key={dia}
+                      className="p-4 bg-muted/30 border border-border/50 flex flex-col justify-between min-h-[120px]"
+                    >
                       <div>
-                        <p className="text-sm font-semibold text-foreground mb-2">{LABEL_DIAS[dia]}</p>
+                        <p className="text-sm font-semibold text-foreground mb-2">
+                          {LABEL_DIAS[dia]}
+                        </p>
                         <div className="flex flex-wrap gap-1.5">
                           {slots.length > 0 ? (
                             slots.map((s) => (
-                              <Badge key={s.id || s.turno} variant="secondary" className="bg-primary/10 text-primary border-none hover:bg-primary/10 capitalize">
+                              <Badge
+                                key={s.id || s.turno}
+                                variant="secondary"
+                                className="bg-primary/10 text-primary border-none hover:bg-primary/10 capitalize"
+                              >
                                 {LABEL_TURNOS[s.turno]}
                               </Badge>
                             ))
@@ -296,7 +370,9 @@ function PerfilPage() {
             <DialogHeader>
               <DialogTitle className="font-display text-xl">Configurar Grade Horária</DialogTitle>
               <p className="text-sm text-muted-foreground mt-1">
-                Configure os turnos em que você tem aulas para cada dia da semana. Clique no botão <kbd className="px-1.5 py-0.5 rounded bg-muted text-xs border">+</kbd> ao lado do primeiro turno de um dia para adicionar um segundo ou terceiro turno.
+                Configure os turnos em que você tem aulas para cada dia da semana. Clique no botão{" "}
+                <kbd className="px-1.5 py-0.5 rounded bg-muted text-xs border">+</kbd> ao lado do
+                primeiro turno de um dia para adicionar um segundo ou terceiro turno.
               </p>
             </DialogHeader>
 
@@ -304,9 +380,14 @@ function PerfilPage() {
               {diasSemana.map((dia) => {
                 const turnos = modalGrade[dia] || [];
                 return (
-                  <div key={dia} className="grid grid-cols-1 sm:grid-cols-4 gap-4 items-start pb-4 border-b border-border/40 last:border-0 last:pb-0">
+                  <div
+                    key={dia}
+                    className="grid grid-cols-1 sm:grid-cols-4 gap-4 items-start pb-4 border-b border-border/40 last:border-0 last:pb-0"
+                  >
                     <div className="sm:pt-2">
-                      <span className="text-sm font-semibold text-foreground">{LABEL_DIAS[dia]}</span>
+                      <span className="text-sm font-semibold text-foreground">
+                        {LABEL_DIAS[dia]}
+                      </span>
                     </div>
                     <div className="sm:col-span-3 space-y-2.5">
                       {turnos.length === 0 ? (

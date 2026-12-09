@@ -1,7 +1,10 @@
-import { apiFetch, apiUpload, apiDownloadUrl } from "./client";
+import { abrirLink, apiFetch, apiFetchAll, apiUpload, type LinkDownload } from "./client";
 import type {
   Aluno,
   Contrato,
+  DashboardIndicadores,
+  Exportacao,
+  TipoExportacao,
   HistoricoAvaliacaoContrato,
   HistoricoAvaliacaoRelatorio,
   HorarioSlot,
@@ -41,6 +44,24 @@ export const auth = {
     }),
 
   me: () => apiFetch<UserMe>("/auth/me/"),
+
+  /** Registra o aceite dos termos de uso e da política de privacidade vigentes. */
+  aceitarTermos: () =>
+    apiFetch<{ detail: string }>("/auth/aceite-termos/", {
+      method: "POST",
+      body: { aceito: true },
+    }),
+
+  /** Envia por e-mail o link para criar uma nova senha. */
+  esqueciSenha: (matricula: string) =>
+    apiFetch<{ detail: string }>("/auth/esqueci-senha/", { method: "POST", body: { matricula } }),
+
+  /** Define a nova senha usando o uid/token do link recebido por e-mail. */
+  redefinirSenha: (data: { uid: string; token: string; new_password: string }) =>
+    apiFetch<{ detail: string }>("/auth/redefinir-senha/", { method: "POST", body: data }),
+
+  /** Exportação dos dados pessoais do usuário logado (LGPD, art. 18). */
+  meusDados: () => apiFetch<Record<string, unknown>>("/auth/meus-dados/"),
 };
 
 // ── Alunos ───────────────────────────────────────────────────────────
@@ -58,6 +79,9 @@ export const alunos = {
     const qs = searchParams.toString();
     return apiFetch<PaginatedResponse<Aluno>>(`/aluno/${qs ? `?${qs}` : ""}`);
   },
+
+  /** Todos os alunos visíveis para o usuário (percorre todas as páginas). */
+  listarTodos: () => apiFetchAll<Aluno>("/aluno/"),
 
   criar: (data: {
     nome: string;
@@ -99,14 +123,17 @@ export const processos = {
     return apiFetch<PaginatedResponse<Processo>>(`/processo/${qs ? `?${qs}` : ""}`);
   },
 
+  /** Todos os processos visíveis para o usuário (percorre todas as páginas). */
+  listarTodos: () => apiFetchAll<Processo>("/processo/"),
+
   detalhe: (id: number) => apiFetch<ProcessoDetail>(`/processo/${id}/`),
 
   criar: (data: {
     nome_empresa: string;
     matricula_aluno?: string;
-    matricula_secretaria: string;
-    matricula_coordenacao: string;
-  }) => apiFetch<{ criado: string }>("/processo/", { method: "POST", body: data }),
+    /** Opcional: sem ela, a API usa a secretaria logada ou a secretaria padrão. */
+    matricula_secretaria?: string;
+  }) => apiFetch<{ detail: string }>("/processo/", { method: "POST", body: data }),
 
   atualizar: (processoId: number, data: Partial<Processo>) =>
     apiFetch<{ message: string }>(`/processo/?processo_id=${processoId}`, {
@@ -118,7 +145,7 @@ export const processos = {
 // ── Contratos ────────────────────────────────────────────────────────
 // POST   /processo/<id>/contrato/           → upload contrato (multipart)
 // POST   /contrato/avaliar/                 → avaliar contrato
-// GET    /contrato/<id>/download/           → binary PDF
+// GET    /contrato/<id>/download/?modo=     → link temporário para o PDF
 // PATCH  /processo/<id>/contrato/atualizar/ → atualizar dados extraídos
 // PATCH  /processo/<id>/reprovar/           → reprovar contrato com justificativa
 
@@ -138,10 +165,14 @@ export const contratos = {
     avaliador: number;
     contrato_id: number;
     justificativa?: string;
-  }) =>
-    apiFetch<{ message: string }>("/contrato/avaliar/", { method: "POST", body: data }),
+  }) => apiFetch<{ message: string }>("/contrato/avaliar/", { method: "POST", body: data }),
 
-  download: (contratoId: number) => apiDownloadUrl(`/contrato/${contratoId}/download/`),
+  /** Link temporário para exibir o PDF num <iframe> (pré-visualização). */
+  linkVisualizacao: (contratoId: number) =>
+    apiFetch<LinkDownload>(`/contrato/${contratoId}/download/?modo=inline`).then((l) => l.url),
+
+  /** Baixa o PDF do contrato (o arquivo vem direto do armazenamento). */
+  baixar: (contratoId: number) => abrirLink(`/contrato/${contratoId}/download/`),
 
   atualizar: (processoId: number, data: Record<string, unknown>) =>
     apiFetch<Record<string, unknown>>(`/processo/${processoId}/contrato/atualizar/`, {
@@ -162,6 +193,9 @@ export const contratos = {
 // PATCH  /processo/<id>/relatorio/atualizar/ → atualizar título/corpo
 
 export const relatorios = {
+  /** Baixa o PDF do relatório (o arquivo vem direto do armazenamento). */
+  baixar: (relatorioId: number) => abrirLink(`/relatorio/${relatorioId}/download/`),
+
   upload: (processoId: number, arquivo: File) => {
     const formData = new FormData();
     formData.append("arquivo", arquivo);
@@ -174,8 +208,7 @@ export const relatorios = {
     avaliador: number;
     relatorio_id: number;
     justificativa?: string;
-  }) =>
-    apiFetch<{ message: string }>("/relatorio/avaliar/", { method: "POST", body: data }),
+  }) => apiFetch<{ message: string }>("/relatorio/avaliar/", { method: "POST", body: data }),
 
   atualizar: (processoId: number, data: { titulo?: string; corpo?: string }) =>
     apiFetch<Record<string, unknown>>(`/processo/${processoId}/relatorio/atualizar/`, {
@@ -207,4 +240,26 @@ export const alunoGrade = {
       method: "PATCH",
       body: slots,
     }),
+};
+
+// ── Dashboard ────────────────────────────────────────────────────────
+// GET   /dashboard/indicadores/?meses=  → indicadores agregados (secretaria/coordenador)
+export const dashboard = {
+  indicadores: (filtros: { meses?: number; curso?: number; unidade?: string } = {}) => {
+    const params = new URLSearchParams({ meses: String(filtros.meses ?? 12) });
+    if (filtros.curso) params.set("curso", String(filtros.curso));
+    if (filtros.unidade) params.set("unidade", filtros.unidade);
+    return apiFetch<DashboardIndicadores>(`/dashboard/indicadores/?${params.toString()}`);
+  },
+};
+
+// ── Exportações (geradas em segundo plano) ───────────────────────────
+// POST /exportacoes/                 → 202, pedido registrado
+// GET  /exportacoes/                 → minhas exportações
+// GET  /exportacoes/<id>/download/   → link temporário do arquivo
+export const exportacoes = {
+  listar: () => apiFetch<Exportacao[]>("/exportacoes/"),
+  pedir: (pedido: { tipo: TipoExportacao; status?: string; curso?: number; unidade?: string }) =>
+    apiFetch<Exportacao>("/exportacoes/", { method: "POST", body: pedido }),
+  baixar: (id: string) => abrirLink(`/exportacoes/${id}/download/`),
 };
