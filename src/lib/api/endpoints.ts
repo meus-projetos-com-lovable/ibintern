@@ -3,8 +3,7 @@ import type {
   Aluno,
   Contrato,
   DashboardIndicadores,
-  HistoricoAvaliacaoContrato,
-  HistoricoAvaliacaoRelatorio,
+  FormRelatorio,
   HorarioSlot,
   LoginRequest,
   LoginResponse,
@@ -14,7 +13,6 @@ import type {
   Processo,
   ProcessoDetail,
   Relatorio,
-  StatusContrato,
   UserMe,
   Veredito,
 } from "./types";
@@ -181,30 +179,23 @@ export const contratos = {
 };
 
 // ── Relatórios ───────────────────────────────────────────────────────
-// POST   /processo/<id>/relatorio/           → upload relatório (multipart)
-// POST   /relatorio/avaliar/                 → avaliar relatório
-// PATCH  /processo/<id>/relatorio/atualizar/ → atualizar título/corpo
+// POST   /processo/<id>/relatorio/ → enviar relatório (formulário JSON)
+// POST   /relatorio/avaliar/       → avaliar relatório com nota (1 a 10)
 
 export const relatorios = {
-  upload: (processoId: number, arquivo: File) => {
-    const formData = new FormData();
-    formData.append("arquivo", arquivo);
-    return apiUpload<{ message: string }>(`/processo/${processoId}/relatorio/`, formData);
-  },
+  enviar: (processoId: number, form: FormRelatorio) =>
+    apiFetch<{ detail: string; data: Relatorio }>(`/processo/${processoId}/relatorio/`, {
+      method: "POST",
+      body: { form },
+    }),
 
   avaliar: (data: {
-    observacoes: string;
+    observacoes?: string;
     veredito: Veredito;
-    avaliador: number;
+    nota: number;
     relatorio_id: number;
     justificativa?: string;
-  }) => apiFetch<{ message: string }>("/relatorio/avaliar/", { method: "POST", body: data }),
-
-  atualizar: (processoId: number, data: { titulo?: string; corpo?: string }) =>
-    apiFetch<Record<string, unknown>>(`/processo/${processoId}/relatorio/atualizar/`, {
-      method: "PATCH",
-      body: data,
-    }),
+  }) => apiFetch<{ detail: string }>("/relatorio/avaliar/", { method: "POST", body: data }),
 };
 
 // ── Meu Histórico ────────────────────────────────────────────────────

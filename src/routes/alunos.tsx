@@ -182,9 +182,10 @@ function AlunosPage() {
       const evals: EvaluationItem[] = (r.historico ?? []).map((h) => ({
         id: h.id,
         type: "relatorio" as const,
-        title: `Relatório: ${r.titulo ?? `Relatório ${idx + 1}`}`,
+        title: `Relatório ${idx + 1}`,
         data_avaliacao: h.data_avaliacao,
         veredito: h.veredito,
+        nota: h.nota,
         avaliador_nome: h.avaliador_nome,
         observacoes: h.observacoes,
         justificativa: h.justificativa,
@@ -198,7 +199,7 @@ function AlunosPage() {
         type: "relatorio" as const,
         title: isPending
           ? "Análise Pendente de Relatório"
-          : `Relatório Enviado: ${r.titulo ?? `Relatório ${idx + 1}`}`,
+          : `Relatório Enviado: Relatório ${idx + 1}`,
         data_avaliacao: r.data_upload
           ? new Date(r.data_upload).toISOString()
           : new Date().toISOString(),

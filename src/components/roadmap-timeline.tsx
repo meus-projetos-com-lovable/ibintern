@@ -6,6 +6,7 @@ export interface EvaluationItem {
   title: string;
   data_avaliacao: string;
   veredito: "aprovado" | "reprovado" | "sob_analise";
+  nota?: number | null;
   avaliador_nome: string;
   observacoes: string;
   justificativa?: string;
@@ -76,6 +77,12 @@ export function RoadmapTimeline({
                 >
                   {item.veredito === "sob_analise" ? "Sob Análise" : item.veredito}
                 </span>
+
+                {item.nota != null && (
+                  <span className="inline-flex items-center rounded-full bg-primary/10 px-1.5 py-0.2 text-[10px] font-semibold text-primary ring-1 ring-inset ring-primary/20">
+                    Nota {item.nota}/10
+                  </span>
+                )}
 
                 <span>•</span>
                 {isUnderAnalysis ? (

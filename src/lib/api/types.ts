@@ -5,19 +5,10 @@
 // ── Backend enum values (lowercase, matching Django TextChoices) ─────
 
 export type StatusProcesso =
-  | "aberto"
-  | "pendente"
-  | "em_andamento"
-  | "reprovado"
-  | "concluido"
-  | "cancelado";
+  "aberto" | "pendente" | "em_andamento" | "reprovado" | "concluido" | "cancelado";
 export type StatusContrato = "pendente" | "analise_sec" | "aprovado" | "reprovado";
 export type StatusRelatorio =
-  | "aguardando_validacao"
-  | "pendente"
-  | "analise_coord"
-  | "aprovado"
-  | "reprovado";
+  "aguardando_validacao" | "pendente" | "analise_coord" | "aprovado" | "reprovado";
 export type Veredito = "aprovado" | "reprovado";
 export type Unidade = "barra" | "botafogo";
 
@@ -101,6 +92,7 @@ export interface NestedSecretaria {
 
 export interface NestedHistoricoAvaliacao {
   id: number;
+  nota?: number | null;
   observacoes: string;
   data_avaliacao: string;
   veredito: Veredito;
@@ -125,13 +117,20 @@ export interface NestedContrato {
   historico: NestedHistoricoAvaliacao[];
 }
 
+export interface FormRelatorio {
+  atividades: string | boolean;
+  percepcao_evolucao: string | boolean;
+  qualidade_orientacao: string | boolean;
+  bolsa: string | boolean;
+  extras?: Record<string, string>;
+}
+
 export interface NestedRelatorio {
   id: number;
   data_upload: string;
   status: StatusRelatorio;
   fora_do_prazo: boolean;
-  titulo: string | null;
-  corpo: string | null;
+  form: FormRelatorio;
   historico: NestedHistoricoAvaliacao[];
 }
 
@@ -179,8 +178,9 @@ export interface Contrato {
 }
 
 export interface Relatorio {
+  id: number;
   processo_id: number;
-  arquivo: string;
+  form: FormRelatorio;
   data_upload: string;
   status: StatusRelatorio;
   fora_do_prazo: boolean;
@@ -199,7 +199,8 @@ export interface HistoricoAvaliacaoRelatorio {
   observacoes: string;
   data_avaliacao: string;
   veredito: Veredito;
-  avaliador: number;
+  nota: number;
+  avaliador?: number;
   relatorio_id: number;
   justificativa?: string;
 }
@@ -257,6 +258,7 @@ export interface MeuHistoricoItem {
   nome_empresa: string;
   data_avaliacao: string;
   veredito: Veredito;
+  nota: number | null;
   observacoes: string;
   justificativa: string;
 }

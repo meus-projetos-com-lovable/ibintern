@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, FileText, Calendar, Clock, Loader2, AlertTriangle } from "lucide-react";
 import { processos as processosApi } from "@/lib/api/endpoints";
+import { RelatorioFormView } from "@/components/relatorio-form";
 import { RoadmapTimeline, type EvaluationItem } from "@/components/roadmap-timeline";
 
 export const Route = createFileRoute("/dashboard/aluno/relatorio/$processoId/$relatorioId")({
@@ -58,9 +59,10 @@ function RelatorioDetalhe() {
   const relatorioEvaluations: EvaluationItem[] = (relatorio.historico ?? []).map((h) => ({
     id: h.id,
     type: "relatorio" as const,
-    title: relatorio.titulo ?? "Relatório de Estágio",
+    title: "Relatório de Estágio",
     data_avaliacao: h.data_avaliacao,
     veredito: h.veredito,
+    nota: h.nota,
     avaliador_nome: h.avaliador_nome,
     observacoes: h.observacoes,
     justificativa: h.justificativa,
@@ -69,7 +71,7 @@ function RelatorioDetalhe() {
   relatorioEvaluations.push({
     id: -relatorio.id,
     type: "relatorio" as const,
-    title: relatorio.titulo ?? "Relatório de Estágio",
+    title: "Relatório de Estágio",
     data_avaliacao: relatorio.data_upload
       ? new Date(relatorio.data_upload).toISOString()
       : new Date().toISOString(),
@@ -98,32 +100,18 @@ function RelatorioDetalhe() {
           <ArrowLeft className="h-4 w-4" /> Voltar ao Meu Estágio
         </Link>
         <PageHeader
-          title={relatorio.titulo ?? "Relatório de Estágio"}
+          title="Relatório de Estágio"
           description={`Processo #${processoId} — ${processo.nome_empresa}`}
           action={<StatusBadge status={relatorio.status} />}
         />
 
         <div className="grid lg:grid-cols-[1fr_360px] gap-6">
-          {/* Report content or placeholder */}
+          {/* Dados estruturados do formulário do relatório */}
           <Card className="overflow-hidden">
-            {relatorio.corpo ? (
-              <div className="w-full min-h-[720px] p-8">
-                {relatorio.titulo && (
-                  <h2 className="font-display text-xl font-semibold mb-4">{relatorio.titulo}</h2>
-                )}
-                <div className="prose prose-sm max-w-none text-foreground/80 whitespace-pre-wrap">
-                  {relatorio.corpo}
-                </div>
-              </div>
-            ) : (
-              <div className="w-full h-[720px] bg-card-alt flex flex-col items-center justify-center text-center p-8">
-                <FileText className="h-12 w-12 text-primary/60 mb-4" />
-                <p className="font-display font-medium">Relatório de Estágio</p>
-                <p className="text-xs text-muted-foreground mt-2">
-                  O relatório foi enviado como arquivo. O conteúdo está sendo processado.
-                </p>
-              </div>
-            )}
+            <div className="px-5 py-3 border-b bg-muted/30">
+              <h2 className="font-display text-sm font-semibold">Respostas do Formulário</h2>
+            </div>
+            <RelatorioFormView form={relatorio.form} />
           </Card>
 
           <div className="space-y-4">

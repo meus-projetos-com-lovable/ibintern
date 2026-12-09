@@ -58,26 +58,26 @@
   --font-body: "Work Sans", ui-sans-serif, system-ui, sans-serif;
 
   /* Ibmec palette */
-  --background: oklch(0.985 0.002 250);     /* #F8F9FA */
-  --foreground: oklch(0.25 0.015 260);       /* #212529 */
+  --background: oklch(0.985 0.002 250); /* #F8F9FA */
+  --foreground: oklch(0.25 0.015 260); /* #212529 */
 
-  --card: oklch(1 0 0);                      /* #FFFFFF */
+  --card: oklch(1 0 0); /* #FFFFFF */
   --card-foreground: oklch(0.25 0.015 260);
-  --card-alt: oklch(0.94 0.005 260);         /* #E9ECEF */
+  --card-alt: oklch(0.94 0.005 260); /* #E9ECEF */
 
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.25 0.015 260);
 
-  --primary: oklch(0.28 0.12 263);           /* #002555 */
+  --primary: oklch(0.28 0.12 263); /* #002555 */
   --primary-foreground: oklch(1 0 0);
-  --primary-glow: oklch(0.34 0.13 263);      /* #02366B */
+  --primary-glow: oklch(0.34 0.13 263); /* #02366B */
 
   /* Dourado do ponto do logo Ibmec: usado só como detalhe (marcadores, linhas, foco). */
   --brand-gold: #d9c3a0;
   --brand-gold-soft: #f4ede1;
-  --brand-gold-strong: #8a6a35;               /* versão escura, com contraste para texto */
+  --brand-gold-strong: #8a6a35; /* versão escura, com contraste para texto */
 
-  --secondary: oklch(0.96 0.002 250);        /* #F5F5F5 */
+  --secondary: oklch(0.96 0.002 250); /* #F5F5F5 */
   --secondary-foreground: oklch(0.25 0.015 260);
 
   --muted: oklch(0.94 0.005 260);
@@ -89,13 +89,13 @@
   --destructive: oklch(0.55 0.22 27);
   --destructive-foreground: oklch(1 0 0);
 
-  --success: oklch(0.92 0.07 155);           /* #D1E7DD bg */
+  --success: oklch(0.92 0.07 155); /* #D1E7DD bg */
   --success-foreground: oklch(0.35 0.12 155); /* #0F5132 text */
 
   --warning: oklch(0.85 0.15 85);
   --warning-foreground: oklch(0.35 0.12 60);
 
-  --border: oklch(0.91 0.005 260);           /* #DEE2E6 */
+  --border: oklch(0.91 0.005 260); /* #DEE2E6 */
   --input: oklch(0.91 0.005 260);
   --ring: oklch(0.28 0.12 263);
 
@@ -143,13 +143,22 @@
 }
 
 @layer base {
-  * { border-color: var(--color-border); }
+  * {
+    border-color: var(--color-border);
+  }
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-body);
   }
-  h1, h2, h3, h4, h5, h6 { font-family: var(--font-display); }
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-display);
+  }
 }
 
 @layer base {

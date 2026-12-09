@@ -158,6 +158,11 @@ function HistoricoPage() {
                           >
                             {isAprovado ? "Aprovado" : "Reprovado"}
                           </span>
+                          {item.nota != null && (
+                            <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary border border-primary/20">
+                              Nota {item.nota}/10
+                            </span>
+                          )}
                         </div>
                         <span className="text-xs text-muted-foreground whitespace-nowrap">
                           {dataFormatada}

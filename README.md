@@ -10,12 +10,12 @@ React 19 · TanStack Start (SSR), Router e Query · Tailwind CSS · shadcn/ui ·
 
 ## Telas
 
-| Perfil | Telas |
-|--------|-------|
-| Aluno | Meu estágio (com o "Próximo passo" de cada etapa), envio de contrato e relatório, perfil e grade horária |
-| Secretaria | Contratos para validar, alunos, minhas avaliações, indicadores |
-| Coordenação | Relatórios para avaliar, alunos da área, minhas avaliações, indicadores da área |
-| Todos | Login, primeiro acesso, esqueci minha senha, termos de uso e privacidade (`/privacidade`) |
+| Perfil      | Telas                                                                                                    |
+| ----------- | -------------------------------------------------------------------------------------------------------- |
+| Aluno       | Meu estágio (com o "Próximo passo" de cada etapa), envio de contrato e relatório, perfil e grade horária |
+| Secretaria  | Contratos para validar, alunos, minhas avaliações, indicadores                                           |
+| Coordenação | Relatórios para avaliar, alunos da área, minhas avaliações, indicadores da área                          |
+| Todos       | Login, primeiro acesso, esqueci minha senha, termos de uso e privacidade (`/privacidade`)                |
 
 ## Como rodar
 

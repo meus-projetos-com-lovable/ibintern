@@ -16,6 +16,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DocumentDropzone } from "@/components/document-dropzone";
+import { RelatorioForm } from "@/components/relatorio-form";
 import {
   FileText,
   Plus,
@@ -40,7 +41,7 @@ import {
   STATUS_CONTRATO_LABEL,
   STATUS_RELATORIO_LABEL,
 } from "@/lib/api/types";
-import type { Processo, ProcessoDetail, NestedContrato, NestedRelatorio } from "@/lib/api/types";
+import type { FormRelatorio, Processo, ProcessoDetail } from "@/lib/api/types";
 import { RoadmapTimeline, type EvaluationItem } from "@/components/roadmap-timeline";
 
 export const Route = createFileRoute("/dashboard/aluno/")({
@@ -134,9 +135,9 @@ function DashboardAluno() {
     onError: (err: Error) => toast.error(err.message),
   });
 
-  const uploadRelatorio = useMutation({
-    mutationFn: (data: { processoId: number; arquivo: File }) =>
-      relatoriosApi.upload(data.processoId, data.arquivo),
+  const enviarRelatorio = useMutation({
+    mutationFn: (data: { processoId: number; form: FormRelatorio }) =>
+      relatoriosApi.enviar(data.processoId, data.form),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["processos"] });
       toast.success("Relatório enviado e coordenação notificada!");
@@ -262,27 +263,26 @@ function DashboardAluno() {
           </DialogContent>
         </Dialog>
 
-        {/* Upload Relatório Dialog */}
+        {/* Enviar Relatório (Formulário JSON) Dialog */}
         <Dialog
           open={uploadRelatorioOpen !== null}
-          onOpenChange={() => setUploadRelatorioOpen(null)}
+          onOpenChange={(aberto) => {
+            if (!aberto) setUploadRelatorioOpen(null);
+          }}
         >
-          <DialogContent>
+          <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>Enviar Relatório de Estágio</DialogTitle>
             </DialogHeader>
-            <DocumentDropzone
-              onFile={(file) => {
+            <RelatorioForm
+              isPending={enviarRelatorio.isPending}
+              onCancel={() => setUploadRelatorioOpen(null)}
+              onSubmit={(form) => {
                 if (uploadRelatorioOpen !== null) {
-                  uploadRelatorio.mutate({ processoId: uploadRelatorioOpen, arquivo: file });
+                  enviarRelatorio.mutate({ processoId: uploadRelatorioOpen, form });
                 }
               }}
             />
-            {uploadRelatorio.isPending && (
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin" /> Enviando...
-              </div>
-            )}
           </DialogContent>
         </Dialog>
       </div>
@@ -332,7 +332,7 @@ function ProximoPasso({
               onClick={passo.acao === "contrato" ? onUploadContrato : onUploadRelatorio}
             >
               <Upload className="h-3.5 w-3.5" />
-              {passo.acao === "contrato" ? "Enviar contrato (PDF)" : "Enviar relatório (PDF)"}
+              {passo.acao === "contrato" ? "Enviar contrato (PDF)" : "Preencher relatório"}
             </Button>
           )}
         </div>
@@ -531,7 +531,7 @@ function ProcessoCard({
                   <div className="flex items-center gap-3">
                     <FileText className="h-4 w-4 text-primary/60" />
                     <div>
-                      <p className="text-sm font-medium">{r.titulo ?? `Relatório ${idx + 1}`}</p>
+                      <p className="text-sm font-medium">Relatório {idx + 1}</p>
                       <p className="text-xs text-muted-foreground">{r.data_upload}</p>
                     </div>
                   </div>
@@ -599,9 +599,10 @@ function ProcessoCard({
               const evals: EvaluationItem[] = (r.historico ?? []).map((h) => ({
                 id: h.id,
                 type: "relatorio" as const,
-                title: `Relatório: ${r.titulo ?? `Relatório ${idx + 1}`}`,
+                title: `Relatório ${idx + 1}`,
                 data_avaliacao: h.data_avaliacao,
                 veredito: h.veredito,
+                nota: h.nota,
                 avaliador_nome: h.avaliador_nome,
                 observacoes: h.observacoes,
                 justificativa: h.justificativa,
@@ -615,7 +616,7 @@ function ProcessoCard({
                 type: "relatorio" as const,
                 title: isPending
                   ? "Análise Pendente de Relatório"
-                  : `Relatório Enviado: ${r.titulo ?? `Relatório ${idx + 1}`}`,
+                  : `Relatório Enviado: Relatório ${idx + 1}`,
                 data_avaliacao: r.data_upload
                   ? new Date(r.data_upload).toISOString()
                   : new Date().toISOString(),

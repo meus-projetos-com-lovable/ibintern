@@ -1,5 +1,11 @@
 import { create } from "zustand";
-import { BASE_URL, getAccessToken, getRefreshToken, setTokens, clearTokens } from "@/lib/api/client";
+import {
+  BASE_URL,
+  getAccessToken,
+  getRefreshToken,
+  setTokens,
+  clearTokens,
+} from "@/lib/api/client";
 import { auth } from "@/lib/api/endpoints";
 
 export type Role = "aluno" | "secretaria" | "coordenador";

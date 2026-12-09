@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { Aluno, NestedContrato, NestedRelatorio, Processo } from "@/lib/api/types";
-import { formatarData, precisaDeAcao, proximoPasso, situacaoDoAluno } from "@/lib/estagio";
+import {
+  formatarData,
+  formatarValorCampoRelatorio,
+  precisaDeAcao,
+  proximoPasso,
+  situacaoDoAluno,
+  validarAvaliacaoRelatorio,
+  validarChaveExtraRelatorio,
+  validarTextoSeguroRelatorio,
+} from "@/lib/estagio";
 
 function processo(parcial: Partial<Processo> = {}): Processo {
   return {
@@ -27,7 +36,20 @@ function contrato(parcial: Partial<NestedContrato> = {}): NestedContrato {
 }
 
 function relatorio(parcial: Partial<NestedRelatorio> = {}): NestedRelatorio {
-  return { id: 20, status: "analise_coord", historico: [], ...parcial } as NestedRelatorio;
+  return {
+    id: 20,
+    data_upload: "2026-11-15",
+    status: "analise_coord",
+    fora_do_prazo: false,
+    form: {
+      atividades: "Desenvolvimento backend",
+      percepcao_evolucao: "Ótima evolução",
+      qualidade_orientacao: "Excelente",
+      bolsa: true,
+    },
+    historico: [],
+    ...parcial,
+  } as NestedRelatorio;
 }
 
 describe("proximoPasso", () => {
@@ -139,5 +161,88 @@ describe("situacaoDoAluno", () => {
 describe("formatarData", () => {
   it("formata datas da API no padrão brasileiro sem erro de fuso", () => {
     expect(formatarData("2026-11-30")).toBe("30/11/2026");
+  });
+});
+
+describe("validação do formulário de relatório (anti-XSS e extras)", () => {
+  it("aceita texto técnico legítimo com símbolo '<' e ordinal", () => {
+    expect(
+      validarTextoSeguroRelatorio("Reduzi a latência média para < 50ms no 3º período."),
+    ).toBeNull();
+  });
+
+  it("rejeita tags HTML, handlers inline, URIs javascript e texto vazio", () => {
+    expect(validarTextoSeguroRelatorio("   ")).toBeTruthy();
+    expect(validarTextoSeguroRelatorio("<script>alert(1)</script>")).toBeTruthy();
+    expect(validarTextoSeguroRelatorio("<img src=x onerror=alert(1)>")).toBeTruthy();
+    expect(validarTextoSeguroRelatorio("javascript:alert(1)")).toBeTruthy();
+    expect(validarTextoSeguroRelatorio("Texto com onclick=alert(1) embutido")).toBeTruthy();
+    expect(validarTextoSeguroRelatorio("＜script＞alert(1)＜/script＞")).toBeTruthy();
+  });
+
+  it("valida chaves de campos extras contra Prototype Pollution e caracteres inválidos", () => {
+    expect(validarChaveExtraRelatorio("ferramentas_usadas_2")).toBeNull();
+    expect(validarChaveExtraRelatorio("__proto__")).toBeTruthy();
+    expect(validarChaveExtraRelatorio("constructor")).toBeTruthy();
+    expect(validarChaveExtraRelatorio("prototype")).toBeTruthy();
+    expect(validarChaveExtraRelatorio("__dunder")).toBeTruthy();
+    expect(validarChaveExtraRelatorio("chave com espaco")).toBeTruthy();
+  });
+
+  it("formata campos booleanos e de texto do formulário", () => {
+    expect(formatarValorCampoRelatorio(true)).toBe("Sim");
+    expect(formatarValorCampoRelatorio(false)).toBe("Não");
+    expect(formatarValorCampoRelatorio("Python e Django")).toBe("Python e Django");
+    expect(formatarValorCampoRelatorio("")).toBe("—");
+  });
+});
+
+describe("validação da avaliação de relatório (nota 1 a 10)", () => {
+  it("aceita aprovação com qualquer nota inteira de 1 a 10", () => {
+    expect(
+      validarAvaliacaoRelatorio({ veredito: "aprovado", nota: 1, justificativa: "" }),
+    ).toBeNull();
+    expect(
+      validarAvaliacaoRelatorio({ veredito: "aprovado", nota: 10, justificativa: "" }),
+    ).toBeNull();
+  });
+
+  it("rejeita nota ausente, decimal ou fora de 1..10", () => {
+    expect(
+      validarAvaliacaoRelatorio({ veredito: "aprovado", nota: null, justificativa: "" }),
+    ).toBeTruthy();
+    expect(
+      validarAvaliacaoRelatorio({ veredito: "aprovado", nota: 0, justificativa: "" }),
+    ).toBeTruthy();
+    expect(
+      validarAvaliacaoRelatorio({ veredito: "aprovado", nota: 11, justificativa: "" }),
+    ).toBeTruthy();
+    expect(
+      validarAvaliacaoRelatorio({ veredito: "aprovado", nota: 7.5, justificativa: "" }),
+    ).toBeTruthy();
+  });
+
+  it("exige nota < 5 e justificativa em caso de reprovação", () => {
+    expect(
+      validarAvaliacaoRelatorio({
+        veredito: "reprovado",
+        nota: 4,
+        justificativa: "Falta detalhar as atividades.",
+      }),
+    ).toBeNull();
+    expect(
+      validarAvaliacaoRelatorio({
+        veredito: "reprovado",
+        nota: 5,
+        justificativa: "Falta detalhar as atividades.",
+      }),
+    ).toBe("Em caso de reprovação, a nota deve ser menor que 5.");
+    expect(
+      validarAvaliacaoRelatorio({
+        veredito: "reprovado",
+        nota: 3,
+        justificativa: "   ",
+      }),
+    ).toBe("A justificativa é obrigatória em caso de reprovação.");
   });
 });

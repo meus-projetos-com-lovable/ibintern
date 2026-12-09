@@ -17,8 +17,14 @@ describe("mensagemDeErro", () => {
     expect(mensagemDeErro({ detail: "Acesso negado." }, 403)).toBe("Acesso negado.");
   });
 
-  it("usa o primeiro erro de campo do DRF", () => {
+  it("usa o primeiro erro de campo do DRF (inclusive objetos aninhados como form)", () => {
     expect(mensagemDeErro({ cpf: ["CPF inválido."] }, 400)).toBe("CPF inválido.");
+    expect(
+      mensagemDeErro(
+        { form: { atividades: ["Tags HTML ou scripts não são permitidos neste campo."] } },
+        400,
+      ),
+    ).toBe("Tags HTML ou scripts não são permitidos neste campo.");
   });
 
   it("usa non_field_errors", () => {

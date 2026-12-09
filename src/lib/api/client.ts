@@ -2,9 +2,10 @@ import type { ApiError } from "./types";
 
 // ── Configuration ───────────────────────────────────────────────────
 // Django dev server runs at 8000 by default
-export const BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000"
-).replace(/\/+$/, "");
+export const BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000").replace(
+  /\/+$/,
+  "",
+);
 
 // ── Token management (JWT access + refresh) ─────────────────────────
 const ACCESS_KEY = "ibintern-access-token";
@@ -95,6 +96,13 @@ export function mensagemDeErro(body: Record<string, unknown>, status: number): s
   const texto = (v: unknown): string | undefined => {
     if (typeof v === "string") return v;
     if (Array.isArray(v) && v.length > 0) return texto(v[0]);
+    if (v && typeof v === "object") {
+      for (const [subCampo, subValor] of Object.entries(v as Record<string, unknown>)) {
+        if (subCampo === "code") continue;
+        const msg = texto(subValor);
+        if (msg) return msg;
+      }
+    }
     return undefined;
   };
   const direta =
