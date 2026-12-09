@@ -7,13 +7,15 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
 export default defineConfig({
-  nitro: true,
   vite: {
     server: {
       host: "0.0.0.0",
       port: 5173,
     },
   },
+  // No Vercel (VERCEL=1), `nitro: true` deixa o Nitro autodetectar o preset vercel;
+  // fora dele (Docker, Render, Railway, VM), gera servidor Node SSR em `.output/`.
+  nitro: process.env.VERCEL ? true : { preset: "node-server" },
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
