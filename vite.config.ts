@@ -13,10 +13,10 @@ export default defineConfig({
       port: 5173,
     },
   },
-  // Build de produção como servidor Node (SSR): `npm run build` gera .output/ e
-  // `npm start` sobe o site com `node .output/server/index.mjs`. Roda em qualquer
-  // hospedagem com Node (Render, Railway, VM, Docker), sem depender da Cloudflare.
-  nitro: { preset: "node-server" },
+  // Na Vercel, o Nitro detecta a plataforma sozinho. Fora dela, o build gera um servidor
+  // Node (SSR): `npm run build` cria .output/ e `npm start` sobe o site com
+  // `node .output/server/index.mjs` (Render, Railway, VM, Docker).
+  nitro: process.env.VERCEL ? true : { preset: "node-server" },
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
