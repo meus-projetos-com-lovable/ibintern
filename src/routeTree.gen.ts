@@ -9,26 +9,24 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as PerfilRouteImport } from './routes/perfil'
-import { Route as HistoricoRouteImport } from './routes/historico'
-import { Route as AlunosRouteImport } from './routes/alunos'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as InboxCoordenadorRouteImport } from './routes/inbox.coordenador'
-import { Route as InboxAvaliadorRouteImport } from './routes/inbox.avaliador'
-import { Route as DashboardCoordenadorRouteImport } from './routes/dashboard.coordenador'
+import { Route as AlunosRouteImport } from './routes/alunos'
+import { Route as DashboardsRouteImport } from './routes/dashboards'
+import { Route as HistoricoRouteImport } from './routes/historico'
+import { Route as PerfilRouteImport } from './routes/perfil'
+import { Route as PrivacidadeRouteImport } from './routes/privacidade'
+import { Route as RedefinirSenhaRouteImport } from './routes/redefinir-senha'
 import { Route as DashboardAlunoRouteImport } from './routes/dashboard.aluno'
+import { Route as InboxAvaliadorRouteImport } from './routes/inbox.avaliador'
+import { Route as InboxCoordenadorRouteImport } from './routes/inbox.coordenador'
 import { Route as DashboardAlunoIndexRouteImport } from './routes/dashboard.aluno.index'
 import { Route as DashboardAlunoContratoProcessoIdRouteImport } from './routes/dashboard.aluno.contrato.$processoId'
 import { Route as DashboardAlunoRelatorioProcessoIdRelatorioIdRouteImport } from './routes/dashboard.aluno.relatorio.$processoId.$relatorioId'
+import { Route as DashboardAlunoRelatorioProcessoIdNovoRouteImport } from './routes/dashboard.aluno.relatorio.$processoId.novo'
 
-const PerfilRoute = PerfilRouteImport.update({
-  id: '/perfil',
-  path: '/perfil',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const HistoricoRoute = HistoricoRouteImport.update({
-  id: '/historico',
-  path: '/historico',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AlunosRoute = AlunosRouteImport.update({
@@ -36,14 +34,34 @@ const AlunosRoute = AlunosRouteImport.update({
   path: '/alunos',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const DashboardsRoute = DashboardsRouteImport.update({
+  id: '/dashboards',
+  path: '/dashboards',
   getParentRoute: () => rootRouteImport,
 } as any)
-const InboxCoordenadorRoute = InboxCoordenadorRouteImport.update({
-  id: '/inbox/coordenador',
-  path: '/inbox/coordenador',
+const HistoricoRoute = HistoricoRouteImport.update({
+  id: '/historico',
+  path: '/historico',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PerfilRoute = PerfilRouteImport.update({
+  id: '/perfil',
+  path: '/perfil',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacidadeRoute = PrivacidadeRouteImport.update({
+  id: '/privacidade',
+  path: '/privacidade',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RedefinirSenhaRoute = RedefinirSenhaRouteImport.update({
+  id: '/redefinir-senha',
+  path: '/redefinir-senha',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DashboardAlunoRoute = DashboardAlunoRouteImport.update({
+  id: '/dashboard/aluno',
+  path: '/dashboard/aluno',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InboxAvaliadorRoute = InboxAvaliadorRouteImport.update({
@@ -51,14 +69,9 @@ const InboxAvaliadorRoute = InboxAvaliadorRouteImport.update({
   path: '/inbox/avaliador',
   getParentRoute: () => rootRouteImport,
 } as any)
-const DashboardCoordenadorRoute = DashboardCoordenadorRouteImport.update({
-  id: '/dashboard/coordenador',
-  path: '/dashboard/coordenador',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DashboardAlunoRoute = DashboardAlunoRouteImport.update({
-  id: '/dashboard/aluno',
-  path: '/dashboard/aluno',
+const InboxCoordenadorRoute = InboxCoordenadorRouteImport.update({
+  id: '/inbox/coordenador',
+  path: '/inbox/coordenador',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DashboardAlunoIndexRoute = DashboardAlunoIndexRouteImport.update({
@@ -78,112 +91,131 @@ const DashboardAlunoRelatorioProcessoIdRelatorioIdRoute =
     path: '/relatorio/$processoId/$relatorioId',
     getParentRoute: () => DashboardAlunoRoute,
   } as any)
+const DashboardAlunoRelatorioProcessoIdNovoRoute =
+  DashboardAlunoRelatorioProcessoIdNovoRouteImport.update({
+    id: '/relatorio/$processoId/novo',
+    path: '/relatorio/$processoId/novo',
+    getParentRoute: () => DashboardAlunoRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/alunos': typeof AlunosRoute
+  '/dashboards': typeof DashboardsRoute
   '/historico': typeof HistoricoRoute
   '/perfil': typeof PerfilRoute
+  '/privacidade': typeof PrivacidadeRoute
+  '/redefinir-senha': typeof RedefinirSenhaRoute
   '/dashboard/aluno': typeof DashboardAlunoRouteWithChildren
-  '/dashboard/coordenador': typeof DashboardCoordenadorRoute
   '/inbox/avaliador': typeof InboxAvaliadorRoute
   '/inbox/coordenador': typeof InboxCoordenadorRoute
   '/dashboard/aluno/': typeof DashboardAlunoIndexRoute
   '/dashboard/aluno/contrato/$processoId': typeof DashboardAlunoContratoProcessoIdRoute
   '/dashboard/aluno/relatorio/$processoId/$relatorioId': typeof DashboardAlunoRelatorioProcessoIdRelatorioIdRoute
+  '/dashboard/aluno/relatorio/$processoId/novo': typeof DashboardAlunoRelatorioProcessoIdNovoRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/alunos': typeof AlunosRoute
+  '/dashboards': typeof DashboardsRoute
   '/historico': typeof HistoricoRoute
   '/perfil': typeof PerfilRoute
-  '/dashboard/coordenador': typeof DashboardCoordenadorRoute
+  '/privacidade': typeof PrivacidadeRoute
+  '/redefinir-senha': typeof RedefinirSenhaRoute
   '/inbox/avaliador': typeof InboxAvaliadorRoute
   '/inbox/coordenador': typeof InboxCoordenadorRoute
   '/dashboard/aluno': typeof DashboardAlunoIndexRoute
   '/dashboard/aluno/contrato/$processoId': typeof DashboardAlunoContratoProcessoIdRoute
   '/dashboard/aluno/relatorio/$processoId/$relatorioId': typeof DashboardAlunoRelatorioProcessoIdRelatorioIdRoute
+  '/dashboard/aluno/relatorio/$processoId/novo': typeof DashboardAlunoRelatorioProcessoIdNovoRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/alunos': typeof AlunosRoute
+  '/dashboards': typeof DashboardsRoute
   '/historico': typeof HistoricoRoute
   '/perfil': typeof PerfilRoute
+  '/privacidade': typeof PrivacidadeRoute
+  '/redefinir-senha': typeof RedefinirSenhaRoute
   '/dashboard/aluno': typeof DashboardAlunoRouteWithChildren
-  '/dashboard/coordenador': typeof DashboardCoordenadorRoute
   '/inbox/avaliador': typeof InboxAvaliadorRoute
   '/inbox/coordenador': typeof InboxCoordenadorRoute
   '/dashboard/aluno/': typeof DashboardAlunoIndexRoute
   '/dashboard/aluno/contrato/$processoId': typeof DashboardAlunoContratoProcessoIdRoute
   '/dashboard/aluno/relatorio/$processoId/$relatorioId': typeof DashboardAlunoRelatorioProcessoIdRelatorioIdRoute
+  '/dashboard/aluno/relatorio/$processoId/novo': typeof DashboardAlunoRelatorioProcessoIdNovoRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/alunos'
+    | '/dashboards'
     | '/historico'
     | '/perfil'
+    | '/privacidade'
+    | '/redefinir-senha'
     | '/dashboard/aluno'
-    | '/dashboard/coordenador'
     | '/inbox/avaliador'
     | '/inbox/coordenador'
     | '/dashboard/aluno/'
     | '/dashboard/aluno/contrato/$processoId'
     | '/dashboard/aluno/relatorio/$processoId/$relatorioId'
+    | '/dashboard/aluno/relatorio/$processoId/novo'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/alunos'
+    | '/dashboards'
     | '/historico'
     | '/perfil'
-    | '/dashboard/coordenador'
+    | '/privacidade'
+    | '/redefinir-senha'
     | '/inbox/avaliador'
     | '/inbox/coordenador'
     | '/dashboard/aluno'
     | '/dashboard/aluno/contrato/$processoId'
     | '/dashboard/aluno/relatorio/$processoId/$relatorioId'
+    | '/dashboard/aluno/relatorio/$processoId/novo'
   id:
     | '__root__'
     | '/'
     | '/alunos'
+    | '/dashboards'
     | '/historico'
     | '/perfil'
+    | '/privacidade'
+    | '/redefinir-senha'
     | '/dashboard/aluno'
-    | '/dashboard/coordenador'
     | '/inbox/avaliador'
     | '/inbox/coordenador'
     | '/dashboard/aluno/'
     | '/dashboard/aluno/contrato/$processoId'
     | '/dashboard/aluno/relatorio/$processoId/$relatorioId'
+    | '/dashboard/aluno/relatorio/$processoId/novo'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AlunosRoute: typeof AlunosRoute
+  DashboardsRoute: typeof DashboardsRoute
   HistoricoRoute: typeof HistoricoRoute
   PerfilRoute: typeof PerfilRoute
+  PrivacidadeRoute: typeof PrivacidadeRoute
+  RedefinirSenhaRoute: typeof RedefinirSenhaRoute
   DashboardAlunoRoute: typeof DashboardAlunoRouteWithChildren
-  DashboardCoordenadorRoute: typeof DashboardCoordenadorRoute
   InboxAvaliadorRoute: typeof InboxAvaliadorRoute
   InboxCoordenadorRoute: typeof InboxCoordenadorRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/perfil': {
-      id: '/perfil'
-      path: '/perfil'
-      fullPath: '/perfil'
-      preLoaderRoute: typeof PerfilRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/historico': {
-      id: '/historico'
-      path: '/historico'
-      fullPath: '/historico'
-      preLoaderRoute: typeof HistoricoRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/alunos': {
@@ -193,18 +225,46 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AlunosRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/dashboards': {
+      id: '/dashboards'
+      path: '/dashboards'
+      fullPath: '/dashboards'
+      preLoaderRoute: typeof DashboardsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/inbox/coordenador': {
-      id: '/inbox/coordenador'
-      path: '/inbox/coordenador'
-      fullPath: '/inbox/coordenador'
-      preLoaderRoute: typeof InboxCoordenadorRouteImport
+    '/historico': {
+      id: '/historico'
+      path: '/historico'
+      fullPath: '/historico'
+      preLoaderRoute: typeof HistoricoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/perfil': {
+      id: '/perfil'
+      path: '/perfil'
+      fullPath: '/perfil'
+      preLoaderRoute: typeof PerfilRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacidade': {
+      id: '/privacidade'
+      path: '/privacidade'
+      fullPath: '/privacidade'
+      preLoaderRoute: typeof PrivacidadeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/redefinir-senha': {
+      id: '/redefinir-senha'
+      path: '/redefinir-senha'
+      fullPath: '/redefinir-senha'
+      preLoaderRoute: typeof RedefinirSenhaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dashboard/aluno': {
+      id: '/dashboard/aluno'
+      path: '/dashboard/aluno'
+      fullPath: '/dashboard/aluno'
+      preLoaderRoute: typeof DashboardAlunoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/inbox/avaliador': {
@@ -214,18 +274,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InboxAvaliadorRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/dashboard/coordenador': {
-      id: '/dashboard/coordenador'
-      path: '/dashboard/coordenador'
-      fullPath: '/dashboard/coordenador'
-      preLoaderRoute: typeof DashboardCoordenadorRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/dashboard/aluno': {
-      id: '/dashboard/aluno'
-      path: '/dashboard/aluno'
-      fullPath: '/dashboard/aluno'
-      preLoaderRoute: typeof DashboardAlunoRouteImport
+    '/inbox/coordenador': {
+      id: '/inbox/coordenador'
+      path: '/inbox/coordenador'
+      fullPath: '/inbox/coordenador'
+      preLoaderRoute: typeof InboxCoordenadorRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dashboard/aluno/': {
@@ -249,6 +302,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardAlunoRelatorioProcessoIdRelatorioIdRouteImport
       parentRoute: typeof DashboardAlunoRoute
     }
+    '/dashboard/aluno/relatorio/$processoId/novo': {
+      id: '/dashboard/aluno/relatorio/$processoId/novo'
+      path: '/relatorio/$processoId/novo'
+      fullPath: '/dashboard/aluno/relatorio/$processoId/novo'
+      preLoaderRoute: typeof DashboardAlunoRelatorioProcessoIdNovoRouteImport
+      parentRoute: typeof DashboardAlunoRoute
+    }
   }
 }
 
@@ -256,6 +316,7 @@ interface DashboardAlunoRouteChildren {
   DashboardAlunoIndexRoute: typeof DashboardAlunoIndexRoute
   DashboardAlunoContratoProcessoIdRoute: typeof DashboardAlunoContratoProcessoIdRoute
   DashboardAlunoRelatorioProcessoIdRelatorioIdRoute: typeof DashboardAlunoRelatorioProcessoIdRelatorioIdRoute
+  DashboardAlunoRelatorioProcessoIdNovoRoute: typeof DashboardAlunoRelatorioProcessoIdNovoRoute
 }
 
 const DashboardAlunoRouteChildren: DashboardAlunoRouteChildren = {
@@ -263,6 +324,8 @@ const DashboardAlunoRouteChildren: DashboardAlunoRouteChildren = {
   DashboardAlunoContratoProcessoIdRoute: DashboardAlunoContratoProcessoIdRoute,
   DashboardAlunoRelatorioProcessoIdRelatorioIdRoute:
     DashboardAlunoRelatorioProcessoIdRelatorioIdRoute,
+  DashboardAlunoRelatorioProcessoIdNovoRoute:
+    DashboardAlunoRelatorioProcessoIdNovoRoute,
 }
 
 const DashboardAlunoRouteWithChildren = DashboardAlunoRoute._addFileChildren(
@@ -272,10 +335,12 @@ const DashboardAlunoRouteWithChildren = DashboardAlunoRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AlunosRoute: AlunosRoute,
+  DashboardsRoute: DashboardsRoute,
   HistoricoRoute: HistoricoRoute,
   PerfilRoute: PerfilRoute,
+  PrivacidadeRoute: PrivacidadeRoute,
+  RedefinirSenhaRoute: RedefinirSenhaRoute,
   DashboardAlunoRoute: DashboardAlunoRouteWithChildren,
-  DashboardCoordenadorRoute: DashboardCoordenadorRoute,
   InboxAvaliadorRoute: InboxAvaliadorRoute,
   InboxCoordenadorRoute: InboxCoordenadorRoute,
 }

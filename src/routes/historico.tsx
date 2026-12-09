@@ -1,4 +1,4 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { meuHistorico } from "@/lib/api/endpoints";
@@ -14,12 +14,9 @@ import {
 import { CheckCircle, XCircle, FileText, FileCheck, Loader2, ClipboardList } from "lucide-react";
 
 export const Route = createFileRoute("/historico")({
-  beforeLoad: () => {
-    const user = useAppStore.getState().user;
-    if (!user || user.role === "aluno") {
-      throw redirect({ to: "/" });
-    }
-  },
+  head: () => ({
+    meta: [{ title: "Minhas avaliações — Ibmec Estágios" }],
+  }),
   component: HistoricoPage,
 });
 
@@ -37,10 +34,10 @@ function HistoricoPage() {
   });
 
   return (
-    <AppShell>
+    <AppShell roles={["secretaria", "coordenador"]}>
       <div className="p-6 md:p-8 max-w-4xl mx-auto">
         <PageHeader
-          title="Meu Histórico"
+          title="Minhas avaliações"
           description="Registro de todas as avaliações que você realizou."
         />
 
@@ -92,9 +89,7 @@ function HistoricoPage() {
             <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted mb-4">
               <ClipboardList className="h-8 w-8 text-muted-foreground" />
             </div>
-            <h3 className="text-lg font-medium text-foreground">
-              Nenhuma avaliação encontrada
-            </h3>
+            <h3 className="text-lg font-medium text-foreground">Nenhuma avaliação encontrada</h3>
             <p className="text-sm text-muted-foreground mt-1 max-w-sm">
               Você ainda não realizou nenhuma avaliação
               {tipoFiltro !== "todos" || vereditoFiltro !== "todos"
@@ -123,7 +118,10 @@ function HistoricoPage() {
                 });
 
                 return (
-                  <div key={`${item.tipo_documento}-${item.id_historico}`} className="relative flex gap-4 pl-0">
+                  <div
+                    key={`${item.tipo_documento}-${item.id_historico}`}
+                    className="relative flex gap-4 pl-0"
+                  >
                     {/* Ícone do nó da timeline */}
                     <div
                       className={`relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 ${
@@ -160,6 +158,11 @@ function HistoricoPage() {
                           >
                             {isAprovado ? "Aprovado" : "Reprovado"}
                           </span>
+                          {item.nota != null && (
+                            <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary border border-primary/20">
+                              Nota {item.nota}/10
+                            </span>
+                          )}
                         </div>
                         <span className="text-xs text-muted-foreground whitespace-nowrap">
                           {dataFormatada}
@@ -169,7 +172,10 @@ function HistoricoPage() {
                       <div className="mt-2">
                         <p className="text-sm font-medium text-foreground">
                           {item.nome_aluno}
-                          <span className="text-muted-foreground font-normal"> — {item.nome_empresa}</span>
+                          <span className="text-muted-foreground font-normal">
+                            {" "}
+                            — {item.nome_empresa}
+                          </span>
                         </p>
                       </div>
 

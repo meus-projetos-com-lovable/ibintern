@@ -1,6 +1,6 @@
-  import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useAppStore } from "@/store/app-store";
+import { useAppStore, type Role } from "@/store/app-store";
 import { AppShell, PageHeader, StatusBadge } from "@/components/app-shell";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -8,23 +8,42 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Search, CheckCircle2, XCircle, FileText, Inbox, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { processos as processosApi, contratos as contratosApi, relatorios as relatoriosApi } from "@/lib/api/endpoints";
-import type { Processo, ProcessoDetail, StatusContrato } from "@/lib/api/types";
+import {
+  descricaoPendencia,
+  precisaDeAcao,
+  RELATORIO_AGUARDANDO,
+  validarAvaliacaoRelatorio,
+} from "@/lib/estagio";
+import {
+  processos as processosApi,
+  contratos as contratosApi,
+  relatorios as relatoriosApi,
+} from "@/lib/api/endpoints";
+import type { Processo } from "@/lib/api/types";
 import { STATUS_PROCESSO_LABEL } from "@/lib/api/types";
-import { RoadmapTimeline } from "@/components/roadmap-timeline";
+import { RelatorioFormView } from "@/components/relatorio-form";
+import { RoadmapTimeline, type EvaluationItem } from "@/components/roadmap-timeline";
 
 interface InboxViewProps {
   title: string;
   description?: string;
-  /** If set, only show processes whose status is in this list */
+  /** Se definido, mostra apenas processos com estes status. */
   filterStatus?: string[];
-  /** Allow user to toggle status filters in the UI (secretaria). */
+  /** Mostra os filtros por status do processo (secretaria). */
   showStatusFilter?: boolean;
-  /** Whether to render the approve/reprove footer (only for pending items). */
+  /** Exibe o painel de aprovar/reprovar (apenas para itens pendentes). */
   allowAvaliacao?: boolean;
+  /** Perfis que podem abrir esta caixa de entrada. */
+  roles: Role[];
 }
 
-const ALL_STATUS = ["aberto", "pendente", "em_andamento", "reprovado", "concluido", "cancelado"] as const;
+const STATUS_FILTRAVEIS = [
+  "aberto",
+  "em_andamento",
+  "reprovado",
+  "concluido",
+  "cancelado",
+] as const;
 
 export function InboxView({
   title,
@@ -32,80 +51,135 @@ export function InboxView({
   filterStatus,
   showStatusFilter = false,
   allowAvaliacao = true,
+  roles,
 }: InboxViewProps) {
   const user = useAppStore((s) => s.user);
   const queryClient = useQueryClient();
 
   const { data: processosData, isLoading } = useQuery({
-    queryKey: ["processos"],
-    queryFn: () => processosApi.listar(),
+    queryKey: ["processos", "todos"],
+    queryFn: () => processosApi.listarTodos(),
     enabled: !!user,
   });
 
-  const allProcessos = processosData?.results ?? [];
+  const base = useMemo(
+    () =>
+      (processosData ?? [])
+        .filter((p) => !filterStatus || filterStatus.includes(p.status))
+        // O que precisa de ação aparece primeiro; depois, os mais recentes.
+        .sort((a, b) => {
+          const acao = Number(precisaDeAcao(b, user?.role)) - Number(precisaDeAcao(a, user?.role));
+          return acao !== 0 ? acao : b.id - a.id;
+        }),
+    [processosData, filterStatus, user?.role],
+  );
+
+  const totalAcao = useMemo(
+    () => base.filter((p) => precisaDeAcao(p, user?.role)).length,
+    [base, user?.role],
+  );
+
+  const filtros = useMemo(() => {
+    const lista: { id: string; label: string; total: number }[] = [
+      {
+        id: "acao",
+        label: user?.role === "secretaria" ? "Aguardando análise" : "Aguardando avaliação",
+        total: totalAcao,
+      },
+      { id: "todos", label: "Todos", total: base.length },
+    ];
+    if (showStatusFilter) {
+      for (const s of STATUS_FILTRAVEIS) {
+        lista.push({
+          id: s,
+          label: STATUS_PROCESSO_LABEL[s] ?? s,
+          total: base.filter((p) => p.status === s).length,
+        });
+      }
+    }
+    return lista;
+  }, [base, totalAcao, showStatusFilter, user?.role]);
 
   const [busca, setBusca] = useState("");
-  const [statusFiltro, setStatusFiltro] = useState<string>("Todos");
-  const [selecionadoIdx, setSelecionadoIdx] = useState<number>(0);
+  const [filtro, setFiltro] = useState<string>("acao");
+  const [selecionadoId, setSelecionadoId] = useState<number | null>(null);
 
   const lista = useMemo(() => {
-    return allProcessos.filter((p) => {
-      if (filterStatus && !filterStatus.includes(p.status)) return false;
-      if (showStatusFilter && statusFiltro !== "Todos" && p.status !== statusFiltro) return false;
-      if (busca) {
-        const q = busca.toLowerCase();
-        if (!p.matricula_aluno.toLowerCase().includes(q) && !p.nome_empresa.toLowerCase().includes(q)) return false;
+    const q = busca.trim().toLowerCase();
+    return base.filter((p) => {
+      if (filtro === "acao" && !precisaDeAcao(p, user?.role)) return false;
+      if (filtro !== "acao" && filtro !== "todos" && p.status !== filtro) return false;
+      if (q) {
+        const alvo = `${p.aluno_nome ?? ""} ${p.matricula_aluno} ${p.nome_empresa}`.toLowerCase();
+        if (!alvo.includes(q)) return false;
       }
       return true;
     });
-  }, [allProcessos, busca, statusFiltro, filterStatus, showStatusFilter]);
+  }, [base, busca, filtro, user?.role]);
 
-  const selecionado = lista[selecionadoIdx] ?? lista[0];
+  const selecionado = lista.find((p) => p.id === selecionadoId) ?? lista[0];
 
   if (isLoading) {
     return (
-      <AppShell>
-        <div className="flex items-center justify-center py-24">
+      <AppShell roles={roles}>
+        <div className="flex items-center justify-center py-24" role="status">
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+          <span className="sr-only">Carregando processos…</span>
         </div>
       </AppShell>
     );
   }
 
+  const resumo =
+    totalAcao === 0
+      ? "Nada aguardando você no momento."
+      : `${totalAcao} ${totalAcao === 1 ? "item aguardando" : "itens aguardando"} você.`;
+
   return (
-    <AppShell>
+    <AppShell roles={roles}>
       <div className="md:h-screen flex flex-col">
-        <div className="px-6 lg:px-10 pt-8 pb-4 border-b">
+        <div className="px-4 sm:px-6 lg:px-10 pt-8 pb-4 border-b">
           <PageHeader
             title={title}
-            description={description ?? `${lista.length} processo(s) na fila.`}
+            description={`${description ? `${description} ` : ""}${resumo}`}
           />
-          {showStatusFilter && (
-            <div className="flex flex-wrap gap-2 -mt-4">
-              {(["Todos", ...ALL_STATUS] as const).map((s) => (
+          <div role="tablist" aria-label="Filtrar processos" className="flex flex-wrap gap-2 -mt-2">
+            {filtros.map((f) => {
+              const ativo = filtro === f.id;
+              return (
                 <button
-                  key={s}
-                  onClick={() => setStatusFiltro(s)}
-                  className={`text-xs rounded-full border px-3 py-1 transition-colors ${
-                    statusFiltro === s
+                  key={f.id}
+                  role="tab"
+                  aria-selected={ativo}
+                  onClick={() => setFiltro(f.id)}
+                  className={`inline-flex items-center gap-1.5 text-xs rounded-md border px-3 py-1.5 transition-colors ${
+                    ativo
                       ? "bg-primary text-primary-foreground border-primary"
-                      : "bg-card text-foreground/70 hover:bg-muted"
+                      : "bg-card text-foreground/80 hover:bg-muted"
                   }`}
                 >
-                  {s === "Todos" ? "Todos" : STATUS_PROCESSO_LABEL[s] ?? s}
+                  {f.label}
+                  <span
+                    className={`rounded px-1.5 text-[11px] tabular-nums ${
+                      ativo ? "bg-primary-foreground/15" : "bg-muted text-muted-foreground"
+                    }`}
+                  >
+                    {f.total}
+                  </span>
                 </button>
-              ))}
-            </div>
-          )}
+              );
+            })}
+          </div>
         </div>
 
-        <div className="flex-1 grid md:grid-cols-[380px_1fr] min-h-0">
-          <aside className="border-r flex flex-col min-h-0">
+        <div className="flex-1 grid md:grid-cols-[360px_1fr] min-h-0">
+          <aside className="border-r flex flex-col min-h-0 max-h-[50vh] md:max-h-none">
             <div className="p-4 border-b">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
-                  placeholder="Buscar por matrícula ou empresa..."
+                  placeholder="Buscar por aluno, matrícula ou empresa"
+                  aria-label="Buscar por aluno, matrícula ou empresa"
                   value={busca}
                   onChange={(e) => setBusca(e.target.value)}
                   className="pl-9"
@@ -116,25 +190,46 @@ export function InboxView({
               {lista.length === 0 ? (
                 <div className="text-center py-12 px-4">
                   <Inbox className="h-8 w-8 text-muted-foreground mx-auto mb-3" />
-                  <p className="text-sm font-medium">Nenhum processo na fila</p>
-                  <p className="text-xs text-muted-foreground mt-1">Você está em dia.</p>
+                  <p className="text-sm font-medium">
+                    {busca ? "Nenhum resultado para a busca" : "Nenhum processo aqui"}
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {filtro === "acao" && !busca
+                      ? "Você está em dia. Use o filtro “Todos” para consultar os demais processos."
+                      : "Tente outro filtro ou outro termo de busca."}
+                  </p>
                 </div>
               ) : (
-                lista.map((p, idx) => {
-                  const active = selecionadoIdx === idx;
+                lista.map((p) => {
+                  const active = selecionado?.id === p.id;
+                  const pendencia = descricaoPendencia(p, user?.role);
                   return (
                     <button
-                      key={`${p.id}-${p.matricula_aluno}`}
-                      onClick={() => setSelecionadoIdx(idx)}
-                      className={`w-full text-left rounded-lg border p-3 transition-all ${
-                        active ? "border-primary bg-primary/5 shadow-sm" : "border-border hover:border-primary/40 hover:bg-muted/40"
+                      key={p.id}
+                      onClick={() => setSelecionadoId(p.id)}
+                      aria-current={active ? "true" : undefined}
+                      className={`w-full text-left rounded-md border p-3 transition-colors ${
+                        active
+                          ? "border-primary bg-primary/5"
+                          : "border-border bg-card hover:border-primary/40 hover:bg-muted/40"
                       }`}
                     >
-                      <div className="flex items-start justify-between gap-2 mb-1">
-                        <p className="font-medium text-sm truncate">{p.nome_empresa}</p>
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="font-medium text-sm truncate">
+                          {p.aluno_nome ?? p.matricula_aluno}
+                        </p>
                         <StatusBadge status={p.status} />
                       </div>
-                      <p className="text-xs text-muted-foreground">Aluno: {p.matricula_aluno}</p>
+                      <p className="text-xs text-muted-foreground truncate">
+                        {p.matricula_aluno} · {p.nome_empresa}
+                        {p.curso ? ` · ${p.curso}` : ""}
+                      </p>
+                      {pendencia && (
+                        <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-brand-gold-strong">
+                          <span className="h-1.5 w-1.5 rounded-full bg-brand-gold" aria-hidden />
+                          {pendencia}
+                        </p>
+                      )}
                     </button>
                   );
                 })
@@ -148,7 +243,9 @@ export function InboxView({
                 <div className="text-center max-w-sm">
                   <FileText className="h-10 w-10 text-muted-foreground mx-auto mb-4" />
                   <p className="font-medium">Selecione um processo</p>
-                  <p className="text-sm text-muted-foreground mt-1">Escolha um item da fila à esquerda para visualizar.</p>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    Escolha um item da fila à esquerda para visualizar.
+                  </p>
                 </div>
               </div>
             ) : (
@@ -191,18 +288,18 @@ function ProcessoDetailPanel({
   });
 
   // Download contrato PDF for iframe
-  const contratoAtivo = detalhe?.contrato && detalhe.contrato.length > 0
-    ? detalhe.contrato[detalhe.contrato.length - 1]
-    : undefined;
+  const contratoAtivo =
+    detalhe?.contrato && detalhe.contrato.length > 0
+      ? detalhe.contrato[detalhe.contrato.length - 1]
+      : undefined;
 
   const temDadosExtraidos = !!(
-    contratoAtivo && (
-      contratoAtivo.nome_empresa ||
+    contratoAtivo &&
+    (contratoAtivo.nome_empresa ||
       contratoAtivo.cnpj_empresa ||
       contratoAtivo.apolice_seguro ||
       contratoAtivo.data_inicio ||
-      contratoAtivo.data_termino
-    )
+      contratoAtivo.data_termino)
   );
   const { data: contratoUrl } = useQuery({
     queryKey: ["contratos", "download", contratoAtivo?.id],
@@ -213,6 +310,7 @@ function ProcessoDetailPanel({
   // Evaluation state
   const [observacoes, setObservacoes] = useState("");
   const [justificativa, setJustificativa] = useState("");
+  const [nota, setNota] = useState<number | null>(null);
 
   const avaliarContrato = useMutation({
     mutationFn: (veredito: "aprovado" | "reprovado") =>
@@ -235,34 +333,50 @@ function ProcessoDetailPanel({
   const relatorioAtivo = detalhe?.relatorio?.[detalhe.relatorio.length - 1];
 
   const avaliarRelatorio = useMutation({
-    mutationFn: (veredito: "aprovado" | "reprovado") =>
-      relatoriosApi.avaliar({
+    mutationFn: (veredito: "aprovado" | "reprovado") => {
+      const erro = validarAvaliacaoRelatorio({ veredito, nota, justificativa });
+      if (erro) {
+        throw new Error(erro);
+      }
+      return relatoriosApi.avaliar({
         observacoes,
         veredito,
-        avaliador: userId,
+        nota: nota!,
         relatorio_id: relatorioAtivo!.id,
         justificativa: veredito === "reprovado" ? justificativa : undefined,
-      }),
+      });
+    },
     onSuccess: (_, veredito) => {
       queryClient.invalidateQueries({ queryKey: ["processos"] });
       toast.success(`Relatório ${veredito} com sucesso!`);
       setObservacoes("");
       setJustificativa("");
+      setNota(null);
     },
     onError: (err: Error) => toast.error(err.message),
   });
 
   // Determine which evaluation is active
-  const isSystemRejected = contratoAtivo?.status === "reprovado" && (
-    contratoAtivo.historico?.some((h) => h.observacoes?.startsWith("Reprovação Automática pelo Sistema:")) ?? false
-  );
-  const canEvalContrato = isSecretaria && contratoAtivo && (contratoAtivo.status === "pendente" || isSystemRejected) && allowAvaliacao;
-  const canEvalRelatorio = isCoordenador && relatorioAtivo &&
-    (relatorioAtivo.status === "aguardando_validacao" || relatorioAtivo.status === "pendente") && allowAvaliacao;
+  const isSystemRejected =
+    contratoAtivo?.status === "reprovado" &&
+    (contratoAtivo.historico?.some((h) =>
+      h.observacoes?.startsWith("Reprovação Automática pelo Sistema:"),
+    ) ??
+      false);
+  const canEvalContrato =
+    isSecretaria &&
+    contratoAtivo &&
+    (contratoAtivo.status === "pendente" || isSystemRejected) &&
+    allowAvaliacao;
+  const canEvalRelatorio =
+    isCoordenador &&
+    relatorioAtivo &&
+    RELATORIO_AGUARDANDO.includes(relatorioAtivo.status) &&
+    allowAvaliacao;
 
   const contractEvaluations = (detalhe?.contrato ?? [])
     .flatMap((c) => {
-      const evals = (c.historico ?? []).map((h) => ({
+      const evals: EvaluationItem[] = (c.historico ?? []).map((h) => ({
         id: h.id,
         type: "contrato" as const,
         title: c.nome_empresa ?? processo.nome_empresa,
@@ -276,59 +390,75 @@ function ProcessoDetailPanel({
         id: -c.id,
         type: "contrato" as const,
         title: c.nome_empresa ?? processo.nome_empresa,
-        data_avaliacao: c.data_upload ? new Date(c.data_upload).toISOString() : new Date().toISOString(),
-        veredito: "sob_analise" as any,
+        data_avaliacao: c.data_upload
+          ? new Date(c.data_upload).toISOString()
+          : new Date().toISOString(),
+        veredito: "sob_analise" as const,
         avaliador_nome: "Secretaria",
-        observacoes: (c.status === "pendente" || c.status === "analise_sec")
-          ? "O contrato foi enviado e está aguardando validação manual da Secretaria."
-          : "O contrato foi enviado para análise.",
+        observacoes:
+          c.status === "pendente" || c.status === "analise_sec"
+            ? "O contrato foi enviado e está aguardando validação manual da Secretaria."
+            : "O contrato foi enviado para análise.",
         justificativa: "",
       });
       return evals;
     })
     .sort((a, b) => new Date(b.data_avaliacao).getTime() - new Date(a.data_avaliacao).getTime());
 
-  const allEvaluations = [
-    ...contractEvaluations,
-    ...(detalhe?.relatorio ?? [])
-      .flatMap((r, idx) => {
-        const evals = (r.historico ?? []).map((h) => ({
-          id: h.id,
-          type: "relatorio" as const,
-          title: `Relatório: ${r.titulo ?? `Relatório ${idx + 1}`}`,
-          data_avaliacao: h.data_avaliacao,
-          veredito: h.veredito,
-          avaliador_nome: h.avaliador_nome,
-          observacoes: h.observacoes,
-          justificativa: h.justificativa,
-        }));
-        evals.push({
-          id: -r.id,
-          type: "relatorio" as const,
-          title: `Relatório: ${r.titulo ?? `Relatório ${idx + 1}`}`,
-          data_avaliacao: r.data_upload ? new Date(r.data_upload).toISOString() : new Date().toISOString(),
-          veredito: "sob_analise" as any,
-          avaliador_nome: "Coordenação",
-          observacoes: (r.status === "aguardando_validacao" || r.status === "pendente" || r.status === "analise_coord")
-            ? "O relatório foi enviado e está aguardando validação da Coordenação."
-            : "O relatório foi enviado para análise.",
-          justificativa: "",
-        });
-        return evals;
-      }),
-  ].sort((a, b) => new Date(b.data_avaliacao).getTime() - new Date(a.data_avaliacao).getTime());
+  const reportEvaluations = useMemo(
+    () =>
+      (detalhe?.relatorio ?? [])
+        .flatMap((r, idx) => {
+          const evals: EvaluationItem[] = (r.historico ?? []).map((h) => ({
+            id: h.id,
+            type: "relatorio" as const,
+            title: `Relatório ${idx + 1}`,
+            data_avaliacao: h.data_avaliacao,
+            veredito: h.veredito,
+            nota: h.nota,
+            avaliador_nome: h.avaliador_nome,
+            observacoes: h.observacoes,
+            justificativa: h.justificativa,
+          }));
+          evals.push({
+            id: -r.id,
+            type: "relatorio" as const,
+            title: `Relatório ${idx + 1}`,
+            data_avaliacao: r.data_upload
+              ? new Date(r.data_upload).toISOString()
+              : new Date().toISOString(),
+            veredito: "sob_analise" as const,
+            avaliador_nome: "Coordenação",
+            observacoes:
+              r.status === "aguardando_validacao" ||
+              r.status === "pendente" ||
+              r.status === "analise_coord"
+                ? "O relatório foi enviado e está aguardando validação da Coordenação."
+                : "O relatório foi enviado para análise.",
+            justificativa: "",
+          });
+          return evals;
+        })
+        .sort(
+          (a, b) => new Date(b.data_avaliacao).getTime() - new Date(a.data_avaliacao).getTime(),
+        ),
+    [detalhe?.relatorio],
+  );
 
   // Reseta os campos quando o processo selecionado muda
   useEffect(() => {
     setObservacoes("");
     setJustificativa("");
+    setNota(null);
   }, [processo.id]);
 
   // Pré-popula os campos com os dados do sistema após o carregamento
   useEffect(() => {
     if (detailLoading) return; // aguarda o carregamento terminar
     if (isSystemRejected && contratoAtivo?.historico) {
-      const systemEval = contratoAtivo.historico.find((h) => h.observacoes?.startsWith("Reprovação Automática pelo Sistema:"));
+      const systemEval = contratoAtivo.historico.find((h) =>
+        h.observacoes?.startsWith("Reprovação Automática pelo Sistema:"),
+      );
       if (systemEval) {
         setObservacoes(systemEval.observacoes || "");
         setJustificativa(systemEval.justificativa || "");
@@ -341,9 +471,12 @@ function ProcessoDetailPanel({
       {/* Header */}
       <div className="border-b bg-card px-6 py-4 flex items-start justify-between gap-4">
         <div>
-          <h2 className="font-display text-lg font-semibold">{processo.nome_empresa}</h2>
-          <p className="text-xs text-muted-foreground">
-            Aluno: {processo.matricula_aluno} · Secretaria: {processo.matricula_secretaria} · Coordenação: {processo.matricula_coordenacao}
+          <h2 className="font-display text-lg font-semibold text-primary">
+            {processo.aluno_nome ?? processo.matricula_aluno}
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            {processo.matricula_aluno} · {processo.nome_empresa}
+            {processo.curso ? ` · ${processo.curso}` : ""}
           </p>
         </div>
         <StatusBadge status={processo.status} />
@@ -363,7 +496,10 @@ function ProcessoDetailPanel({
               <div className="space-y-3 text-sm">
                 <Field label="Empresa" value={processo.nome_empresa} />
                 <Field label="Matrícula do Aluno" value={processo.matricula_aluno} />
-                <Field label="Status" value={STATUS_PROCESSO_LABEL[processo.status] ?? processo.status} />
+                <Field
+                  label="Status"
+                  value={STATUS_PROCESSO_LABEL[processo.status] ?? processo.status}
+                />
                 {detalhe && (
                   <>
                     <Field label="Aluno" value={detalhe.aluno.nome} />
@@ -383,15 +519,33 @@ function ProcessoDetailPanel({
                 <div className="grid md:grid-cols-2 gap-4 text-sm">
                   <div className="space-y-2">
                     <Field label="Razão Social" value={contratoAtivo.nome_empresa ?? undefined} />
-                    <Field label="CNPJ da Empresa" value={contratoAtivo.cnpj_empresa ?? undefined} />
-                    <Field label="Número da Apólice" value={contratoAtivo.apolice_seguro ?? undefined} />
-                    <Field label="Plano de Atividades Anexo?" value={contratoAtivo.plano_atividade ? "Sim" : "Não"} />
+                    <Field
+                      label="CNPJ da Empresa"
+                      value={contratoAtivo.cnpj_empresa ?? undefined}
+                    />
+                    <Field
+                      label="Número da Apólice"
+                      value={contratoAtivo.apolice_seguro ?? undefined}
+                    />
+                    <Field
+                      label="Plano de Atividades Anexo?"
+                      value={contratoAtivo.plano_atividade ? "Sim" : "Não"}
+                    />
                   </div>
                   <div className="space-y-2">
                     <Field label="Data de Início" value={contratoAtivo.data_inicio ?? undefined} />
-                    <Field label="Data de Término" value={contratoAtivo.data_termino ?? undefined} />
-                    <Field label="Assinatura do Aluno?" value={contratoAtivo.assinatura_aluno ? "Sim" : "Não"} />
-                    <Field label="Assinatura da Empresa?" value={contratoAtivo.assinatura_empresa ? "Sim" : "Não"} />
+                    <Field
+                      label="Data de Término"
+                      value={contratoAtivo.data_termino ?? undefined}
+                    />
+                    <Field
+                      label="Assinatura do Aluno?"
+                      value={contratoAtivo.assinatura_aluno ? "Sim" : "Não"}
+                    />
+                    <Field
+                      label="Assinatura da Empresa?"
+                      value={contratoAtivo.assinatura_empresa ? "Sim" : "Não"}
+                    />
                   </div>
                 </div>
               </Card>
@@ -401,7 +555,9 @@ function ProcessoDetailPanel({
             {isSecretaria && contratoAtivo && (
               <Card className="overflow-hidden">
                 <div className="px-5 py-3 border-b bg-muted/30">
-                  <h3 className="font-display text-sm font-semibold">Contrato (TCE) — {contratoAtivo.nome_empresa ?? processo.nome_empresa}</h3>
+                  <h3 className="font-display text-sm font-semibold">
+                    Contrato (TCE) — {contratoAtivo.nome_empresa ?? processo.nome_empresa}
+                  </h3>
                   <StatusBadge status={contratoAtivo.status} />
                 </div>
                 {contratoUrl ? (
@@ -424,35 +580,45 @@ function ProcessoDetailPanel({
 
             {isSecretaria && contratoAtivo && contractEvaluations.length > 0 && (
               <Card className="p-6">
-                <h3 className="font-display font-semibold mb-4 text-foreground/90">Histórico de Avaliações do Contrato</h3>
-                <RoadmapTimeline items={contractEvaluations} emptyMessage="Nenhuma avaliação para este contrato ainda." />
+                <h3 className="font-display font-semibold mb-4 text-foreground/90">
+                  Histórico de Avaliações do Contrato
+                </h3>
+                <RoadmapTimeline
+                  items={contractEvaluations}
+                  emptyMessage="Nenhuma avaliação para este contrato ainda."
+                />
               </Card>
             )}
 
             {isCoordenador && relatorioAtivo && (
-              <Card className="overflow-hidden">
-                <div className="px-5 py-3 border-b bg-muted/30">
-                  <h3 className="font-display text-sm font-semibold">Relatório de Estágio</h3>
-                  <StatusBadge status={relatorioAtivo.status} />
-                </div>
-                {relatorioAtivo.corpo ? (
-                  <div className="p-6 max-h-[500px] overflow-y-auto">
-                    {relatorioAtivo.titulo && (
-                      <h4 className="font-display font-semibold mb-3">{relatorioAtivo.titulo}</h4>
-                    )}
-                    <div className="prose prose-sm max-w-none text-foreground/80 whitespace-pre-wrap">
-                      {relatorioAtivo.corpo}
+              <>
+                <Card className="overflow-hidden">
+                  <div className="px-5 py-3 border-b bg-muted/30 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <h3 className="font-display text-sm font-semibold">Relatório de Estágio</h3>
+                      {relatorioAtivo.fora_do_prazo && (
+                        <span className="inline-flex items-center rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">
+                          Fora do prazo
+                        </span>
+                      )}
                     </div>
+                    <StatusBadge status={relatorioAtivo.status} />
                   </div>
-                ) : (
-                  <div className="w-full h-[300px] flex items-center justify-center bg-card-alt">
-                    <div className="text-center">
-                      <FileText className="h-10 w-10 text-primary/40 mx-auto mb-2" />
-                      <p className="text-sm text-muted-foreground">Relatório enviado como arquivo. Processando...</p>
-                    </div>
-                  </div>
+                  <RelatorioFormView form={relatorioAtivo.form} />
+                </Card>
+
+                {reportEvaluations.length > 0 && (
+                  <Card className="p-6">
+                    <h3 className="font-display font-semibold mb-4 text-foreground/90">
+                      Histórico de Avaliações do Relatório
+                    </h3>
+                    <RoadmapTimeline
+                      items={reportEvaluations}
+                      emptyMessage="Nenhuma avaliação para este relatório ainda."
+                    />
+                  </Card>
                 )}
-              </Card>
+              </>
             )}
 
             {/* Evaluation Form */}
@@ -462,6 +628,43 @@ function ProcessoDetailPanel({
                   {canEvalContrato ? "Avaliar Contrato" : "Avaliar Relatório"}
                 </h3>
                 <div className="space-y-4">
+                  {canEvalRelatorio && (
+                    <div>
+                      <label className="text-sm font-medium mb-1.5 block">
+                        Nota do relatório (1 a 10)
+                      </label>
+                      <div
+                        role="radiogroup"
+                        aria-label="Nota do relatório de 1 a 10"
+                        className="grid grid-cols-5 sm:grid-cols-10 gap-2"
+                      >
+                        {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => {
+                          const selecionada = nota === n;
+                          return (
+                            <button
+                              key={n}
+                              type="button"
+                              role="radio"
+                              aria-checked={selecionada}
+                              onClick={() => setNota(n)}
+                              className={`h-9 rounded-md border text-sm font-semibold tabular-nums transition-colors ${
+                                selecionada
+                                  ? "border-primary bg-primary text-primary-foreground shadow-xs"
+                                  : "border-border bg-card text-foreground hover:border-primary/50 hover:bg-muted/50"
+                              }`}
+                            >
+                              {n}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-1.5">
+                        A nota é obrigatória. Em caso de reprovação, a nota deve ser menor que 5 (1
+                        a 4).
+                      </p>
+                    </div>
+                  )}
+
                   <div>
                     <label className="text-sm font-medium mb-1.5 block">Observações</label>
                     <Textarea
@@ -472,7 +675,9 @@ function ProcessoDetailPanel({
                     />
                   </div>
                   <div>
-                    <label className="text-sm font-medium mb-1.5 block">Justificativa (obrigatória para reprovação)</label>
+                    <label className="text-sm font-medium mb-1.5 block">
+                      Justificativa (obrigatória para reprovação)
+                    </label>
                     <Textarea
                       placeholder="Justifique caso reprove o documento..."
                       value={justificativa}
@@ -480,10 +685,24 @@ function ProcessoDetailPanel({
                       rows={2}
                     />
                   </div>
+                  {canEvalRelatorio &&
+                    nota !== null &&
+                    nota >= 5 &&
+                    justificativa.trim() !== "" && (
+                      <p className="text-xs text-amber-700 dark:text-amber-400">
+                        Com nota {nota}, o relatório não pode ser reprovado (selecione uma nota
+                        entre 1 e 4 para reprovar).
+                      </p>
+                    )}
                   <div className="flex gap-3">
                     <Button
                       className="gap-2 flex-1"
-                      disabled={!observacoes.trim() || avaliarContrato.isPending || avaliarRelatorio.isPending}
+                      disabled={
+                        (canEvalContrato && !observacoes.trim()) ||
+                        (canEvalRelatorio && nota === null) ||
+                        avaliarContrato.isPending ||
+                        avaliarRelatorio.isPending
+                      }
                       onClick={() => {
                         if (canEvalContrato) avaliarContrato.mutate("aprovado");
                         else avaliarRelatorio.mutate("aprovado");
@@ -497,7 +716,13 @@ function ProcessoDetailPanel({
                     <Button
                       variant="destructive"
                       className="gap-2 flex-1"
-                      disabled={!observacoes.trim() || !justificativa.trim() || avaliarContrato.isPending || avaliarRelatorio.isPending}
+                      disabled={
+                        (canEvalContrato && (!observacoes.trim() || !justificativa.trim())) ||
+                        (canEvalRelatorio &&
+                          (nota === null || nota >= 5 || !justificativa.trim())) ||
+                        avaliarContrato.isPending ||
+                        avaliarRelatorio.isPending
+                      }
                       onClick={() => {
                         if (canEvalContrato) avaliarContrato.mutate("reprovado");
                         else avaliarRelatorio.mutate("reprovado");

@@ -4,9 +4,11 @@
 
 // ── Backend enum values (lowercase, matching Django TextChoices) ─────
 
-export type StatusProcesso = "aberto" | "pendente" | "em_andamento" | "reprovado" | "concluido" | "cancelado";
+export type StatusProcesso =
+  "aberto" | "pendente" | "em_andamento" | "reprovado" | "concluido" | "cancelado";
 export type StatusContrato = "pendente" | "analise_sec" | "aprovado" | "reprovado";
-export type StatusRelatorio = "aguardando_validacao" | "pendente" | "analise_coord" | "aprovado" | "reprovado";
+export type StatusRelatorio =
+  "aguardando_validacao" | "pendente" | "analise_coord" | "aprovado" | "reprovado";
 export type Veredito = "aprovado" | "reprovado";
 export type Unidade = "barra" | "botafogo";
 
@@ -53,6 +55,7 @@ export interface Aluno {
   unidade: Unidade;
   periodo: number;
   curso: number;
+  curso_nome?: string;
   aceite_lgpd: boolean;
   processos: NestedProcesso[];
 }
@@ -63,6 +66,10 @@ export interface UserMe {
   email: string;
   matricula: string;
   role: "ALUNO" | "SECRETARIA" | "COORDENADOR";
+  /** true quando o usuário aceitou a versão vigente dos termos (LGPD). */
+  aceite_lgpd: boolean;
+  aceite_lgpd_em: string | null;
+  versao_termos: string;
 }
 
 export interface NestedAluno {
@@ -85,6 +92,7 @@ export interface NestedSecretaria {
 
 export interface NestedHistoricoAvaliacao {
   id: number;
+  nota?: number | null;
   observacoes: string;
   data_avaliacao: string;
   veredito: Veredito;
@@ -109,13 +117,20 @@ export interface NestedContrato {
   historico: NestedHistoricoAvaliacao[];
 }
 
+export interface FormRelatorio {
+  atividades: string | boolean;
+  percepcao_evolucao: string | boolean;
+  qualidade_orientacao: string | boolean;
+  bolsa: string | boolean;
+  extras?: Record<string, string>;
+}
+
 export interface NestedRelatorio {
   id: number;
   data_upload: string;
   status: StatusRelatorio;
   fora_do_prazo: boolean;
-  titulo: string | null;
-  corpo: string | null;
+  form: FormRelatorio;
   historico: NestedHistoricoAvaliacao[];
 }
 
@@ -133,6 +148,14 @@ export interface Processo {
   matricula_aluno: string;
   matricula_secretaria: string;
   matricula_coordenacao: string;
+  aluno_nome?: string;
+  curso?: string;
+  criado_em?: string;
+  secretaria_nome?: string;
+  coordenacao_nome?: string;
+  /** Último contrato enviado (ou null). */
+  contrato?: NestedContrato | null;
+  relatorios?: NestedRelatorio[];
 }
 
 // ProcessoDetailSerializer output (detail view)
@@ -155,8 +178,9 @@ export interface Contrato {
 }
 
 export interface Relatorio {
+  id: number;
   processo_id: number;
-  arquivo: string;
+  form: FormRelatorio;
   data_upload: string;
   status: StatusRelatorio;
   fora_do_prazo: boolean;
@@ -175,7 +199,8 @@ export interface HistoricoAvaliacaoRelatorio {
   observacoes: string;
   data_avaliacao: string;
   veredito: Veredito;
-  avaliador: number;
+  nota: number;
+  avaliador?: number;
   relatorio_id: number;
   justificativa?: string;
 }
@@ -233,7 +258,74 @@ export interface MeuHistoricoItem {
   nome_empresa: string;
   data_avaliacao: string;
   veredito: Veredito;
+  nota: number | null;
   observacoes: string;
   justificativa: string;
 }
 
+// ── Dashboard (indicadores agregados) ────────────────────────────────
+// GET /dashboard/indicadores/?meses=12
+
+export interface ContagemStatus {
+  status: string;
+  label: string;
+  total: number;
+}
+
+export interface ResumoAvaliacoes {
+  avaliacoes: number;
+  aprovados: number;
+  reprovados: number;
+  taxa_aprovacao: number;
+}
+
+export interface DashboardIndicadores {
+  escopo: "geral" | "area";
+  gerado_em: string;
+  filtros: {
+    meses: number;
+    curso: number | null;
+    unidade: string | null;
+    cursos_disponiveis: { id: number; nome: string }[];
+    unidades_disponiveis: { id: string; nome: string }[];
+  };
+  alunos: {
+    total: number;
+    ativos: number;
+    elegiveis: number;
+    estagiando: number;
+    elegiveis_estagiando: number;
+    percentual_estagiando: number;
+    periodo_minimo: number;
+    por_periodo: { periodo: number; alunos: number; estagiando: number }[];
+    por_unidade: { unidade: string; label: string; alunos: number; estagiando: number }[];
+    por_curso: {
+      curso: string;
+      alunos: number;
+      estagiando: number;
+      percentual_estagiando: number;
+    }[];
+  };
+  processos: {
+    total: number;
+    por_status: ContagemStatus[];
+    por_mes: { mes: string; total: number }[];
+    top_empresas: { empresa: string; total: number }[];
+  };
+  contratos: {
+    total: number;
+    por_status: ContagemStatus[];
+    em_fila: number;
+    com_conflito_grade: number;
+    duracao_media_dias: number | null;
+    contratos_com_vigencia: number;
+    avaliacoes: ResumoAvaliacoes;
+  };
+  relatorios: {
+    total: number;
+    por_status: ContagemStatus[];
+    em_fila: number;
+    fora_do_prazo: number;
+    avaliacoes: ResumoAvaliacoes;
+  };
+}
