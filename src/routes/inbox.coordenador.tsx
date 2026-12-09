@@ -4,15 +4,19 @@ import { InboxView } from "@/components/inbox-view";
 export const Route = createFileRoute("/inbox/coordenador")({
   head: () => ({
     meta: [
-      { title: "Fila de Pendências — Coordenação" },
-      { name: "description", content: "Coordenação acadêmica: apenas processos pendentes aguardando análise." },
+      { title: "Relatórios — Coordenação" },
+      {
+        name: "description",
+        content: "Coordenação acadêmica: apenas processos pendentes aguardando análise.",
+      },
     ],
   }),
   component: () => (
     <InboxView
-      title="Fila de Pendências"
-      description="Apenas contratos aguardando sua análise."
+      title="Relatórios"
+      description="Avalie os relatórios de estágio dos alunos da sua área."
       filterStatus={["pendente", "em_andamento"]}
+      roles={["coordenador"]}
     />
   ),
 });
