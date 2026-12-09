@@ -4,7 +4,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
-import { DialogFooter } from "@/components/ui/dialog";
 import { Loader2, Plus, Send, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import type { FormRelatorio } from "@/lib/api/types";
@@ -15,26 +14,42 @@ import {
 } from "@/lib/estagio";
 
 const MAX_CAMPOS_EXTRAS = 20;
+const LIMITE_CARACTERES = 5000;
 
 interface ExtraItem {
   chave: string;
   valor: string;
 }
 
+function textoInicial(valor: string | boolean | undefined): string {
+  return typeof valor === "string" ? valor : "";
+}
+
+function extrasIniciais(extras?: Record<string, string>): ExtraItem[] {
+  if (!extras) return [];
+  return Object.entries(extras).map(([chave, valor]) => ({ chave, valor }));
+}
+
 export function RelatorioForm({
   isPending,
+  initialValues,
   onCancel,
   onSubmit,
 }: {
   isPending: boolean;
+  initialValues?: FormRelatorio | null;
   onCancel: () => void;
   onSubmit: (form: FormRelatorio) => void;
 }) {
-  const [atividades, setAtividades] = useState("");
-  const [percepcaoEvolucao, setPercepcaoEvolucao] = useState("");
-  const [qualidadeOrientacao, setQualidadeOrientacao] = useState("");
-  const [bolsa, setBolsa] = useState(false);
-  const [extras, setExtras] = useState<ExtraItem[]>([]);
+  const [atividades, setAtividades] = useState(() => textoInicial(initialValues?.atividades));
+  const [percepcaoEvolucao, setPercepcaoEvolucao] = useState(() =>
+    textoInicial(initialValues?.percepcao_evolucao),
+  );
+  const [qualidadeOrientacao, setQualidadeOrientacao] = useState(() =>
+    textoInicial(initialValues?.qualidade_orientacao),
+  );
+  const [bolsa, setBolsa] = useState(() => Boolean(initialValues?.bolsa));
+  const [extras, setExtras] = useState<ExtraItem[]>(() => extrasIniciais(initialValues?.extras));
 
   function adicionarExtra() {
     if (extras.length >= MAX_CAMPOS_EXTRAS) {
@@ -106,49 +121,83 @@ export function RelatorioForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4 py-2">
-      <div>
-        <Label htmlFor="relatorio-atividades">Atividades desenvolvidas</Label>
+    <form onSubmit={handleSubmit} className="space-y-8">
+      <div className="space-y-2">
+        <div className="flex items-baseline justify-between gap-2">
+          <Label htmlFor="relatorio-atividades" className="text-base font-medium">
+            Atividades desenvolvidas
+          </Label>
+          <span className="text-xs text-muted-foreground tabular-nums">
+            {atividades.length}/{LIMITE_CARACTERES}
+          </span>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          Descreva as entregas, rotinas e responsabilidades técnicas realizadas durante o período.
+        </p>
         <Textarea
           id="relatorio-atividades"
-          className="mt-1.5"
-          rows={4}
-          placeholder="Descreva as principais atividades técnicas realizadas durante o período..."
+          rows={6}
+          maxLength={LIMITE_CARACTERES}
+          className="leading-relaxed resize-y"
+          placeholder="Ex.: Participei do desenvolvimento e manutenção de serviços internos, elaboração de relatórios técnicos e acompanhamento de indicadores..."
           value={atividades}
           onChange={(e) => setAtividades(e.target.value)}
         />
       </div>
 
-      <div>
-        <Label htmlFor="relatorio-evolucao">Percepção de evolução profissional e acadêmica</Label>
+      <div className="space-y-2">
+        <div className="flex items-baseline justify-between gap-2">
+          <Label htmlFor="relatorio-evolucao" className="text-base font-medium">
+            Percepção de evolução profissional e acadêmica
+          </Label>
+          <span className="text-xs text-muted-foreground tabular-nums">
+            {percepcaoEvolucao.length}/{LIMITE_CARACTERES}
+          </span>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          Relate o que aprendeu na prática e como a experiência se conectou com as disciplinas do
+          curso.
+        </p>
         <Textarea
           id="relatorio-evolucao"
-          className="mt-1.5"
-          rows={3}
-          placeholder="Relate o que aprendeu e como o estágio contribuiu para sua formação..."
+          rows={5}
+          maxLength={LIMITE_CARACTERES}
+          className="leading-relaxed resize-y"
+          placeholder="Ex.: Pude aplicar conceitos vistos em sala de aula, desenvolver autonomia na resolução de problemas e aprimorar a comunicação com a equipe..."
           value={percepcaoEvolucao}
           onChange={(e) => setPercepcaoEvolucao(e.target.value)}
         />
       </div>
 
-      <div>
-        <Label htmlFor="relatorio-orientacao">Qualidade da orientação recebida na empresa</Label>
+      <div className="space-y-2">
+        <div className="flex items-baseline justify-between gap-2">
+          <Label htmlFor="relatorio-orientacao" className="text-base font-medium">
+            Qualidade da orientação recebida na empresa
+          </Label>
+          <span className="text-xs text-muted-foreground tabular-nums">
+            {qualidadeOrientacao.length}/{LIMITE_CARACTERES}
+          </span>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          Avalie o acompanhamento, feedbacks e suporte oferecidos pelo seu supervisor direto.
+        </p>
         <Textarea
           id="relatorio-orientacao"
-          className="mt-1.5"
-          rows={2}
-          placeholder="Avalie o acompanhamento e suporte do seu supervisor..."
+          rows={4}
+          maxLength={LIMITE_CARACTERES}
+          className="leading-relaxed resize-y"
+          placeholder="Ex.: Realizamos reuniões semanais de alinhamento, com revisões frequentes das entregas e orientação clara sobre os próximos passos..."
           value={qualidadeOrientacao}
           onChange={(e) => setQualidadeOrientacao(e.target.value)}
         />
       </div>
 
-      <div className="flex items-center justify-between rounded-md border bg-muted/20 px-4 py-3">
-        <div>
-          <Label htmlFor="relatorio-bolsa" className="text-sm font-medium">
+      <div className="flex items-center justify-between gap-4 rounded-lg border bg-muted/20 px-5 py-4">
+        <div className="space-y-0.5">
+          <Label htmlFor="relatorio-bolsa" className="text-base font-medium cursor-pointer">
             Recebe bolsa-auxílio?
           </Label>
-          <p className="text-xs text-muted-foreground mt-0.5">
+          <p className="text-sm text-muted-foreground">
             Indique se o estágio possui bolsa ou contraprestação remunerada.
           </p>
         </div>
@@ -156,59 +205,67 @@ export function RelatorioForm({
       </div>
 
       {/* Campos extras opcionais */}
-      <div className="space-y-2.5 border-t pt-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-sm font-medium">Informações adicionais (opcional)</p>
-            <p className="text-xs text-muted-foreground">
-              Use identificadores simples (letras, números e underscore, ex.:{" "}
-              <code>ferramentas</code>).
+      <div className="space-y-4 border-t pt-6">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="space-y-0.5">
+            <p className="text-base font-medium">Informações complementares (opcional)</p>
+            <p className="text-sm text-muted-foreground">
+              Adicione itens específicos caso queira registrar detalhes como{" "}
+              <code className="rounded bg-muted px-1.5 py-0.5 text-xs">ferramentas</code> ou{" "}
+              <code className="rounded bg-muted px-1.5 py-0.5 text-xs">area_atuacao</code>.
             </p>
           </div>
           <Button
             type="button"
             variant="outline"
             size="sm"
-            className="gap-1.5"
+            className="gap-1.5 self-start sm:self-auto shrink-0"
             onClick={adicionarExtra}
             disabled={extras.length >= MAX_CAMPOS_EXTRAS}
           >
-            <Plus className="h-3.5 w-3.5" /> Campo extra
+            <Plus className="h-3.5 w-3.5" /> Adicionar campo
           </Button>
         </div>
 
-        {extras.map((extra, idx) => (
-          <div
-            key={idx}
-            className="grid grid-cols-1 sm:grid-cols-[180px_1fr_auto] gap-2 items-start"
-          >
-            <Input
-              placeholder="nome_do_campo"
-              aria-label={`Nome do campo extra ${idx + 1}`}
-              value={extra.chave}
-              onChange={(e) => atualizarExtra(idx, "chave", e.target.value)}
-            />
-            <Input
-              placeholder="Valor em texto"
-              aria-label={`Valor do campo extra ${idx + 1}`}
-              value={extra.valor}
-              onChange={(e) => atualizarExtra(idx, "valor", e.target.value)}
-            />
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="text-muted-foreground hover:text-destructive"
-              onClick={() => removerExtra(idx)}
-              aria-label={`Remover campo extra ${idx + 1}`}
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
+        {extras.length > 0 && (
+          <div className="space-y-2.5 pt-1">
+            <div className="hidden sm:grid sm:grid-cols-[200px_1fr_40px] gap-2.5 px-1 text-xs font-medium text-muted-foreground">
+              <span>Campo</span>
+              <span>Conteúdo</span>
+              <span />
+            </div>
+            {extras.map((extra, idx) => (
+              <div
+                key={idx}
+                className="grid grid-cols-1 sm:grid-cols-[200px_1fr_auto] gap-2.5 items-start"
+              >
+                <Input
+                  aria-label={`Nome do campo extra ${idx + 1}`}
+                  value={extra.chave}
+                  onChange={(e) => atualizarExtra(idx, "chave", e.target.value)}
+                />
+                <Input
+                  aria-label={`Valor do campo extra ${idx + 1}`}
+                  value={extra.valor}
+                  onChange={(e) => atualizarExtra(idx, "valor", e.target.value)}
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="text-muted-foreground hover:text-destructive"
+                  onClick={() => removerExtra(idx)}
+                  aria-label={`Remover campo extra ${idx + 1}`}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
+            ))}
           </div>
-        ))}
+        )}
       </div>
 
-      <DialogFooter className="pt-2">
+      <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-3 border-t pt-6">
         <Button type="button" variant="outline" onClick={onCancel} disabled={isPending}>
           Cancelar
         </Button>
@@ -216,7 +273,7 @@ export function RelatorioForm({
           {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
           Enviar relatório
         </Button>
-      </DialogFooter>
+      </div>
     </form>
   );
 }

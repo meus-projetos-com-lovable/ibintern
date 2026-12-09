@@ -16,7 +16,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DocumentDropzone } from "@/components/document-dropzone";
-import { RelatorioForm } from "@/components/relatorio-form";
 import {
   FileText,
   Plus,
@@ -31,17 +30,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { formatarData, proximoPasso, type Passo, type Tom } from "@/lib/estagio";
-import {
-  processos as processosApi,
-  contratos as contratosApi,
-  relatorios as relatoriosApi,
-} from "@/lib/api/endpoints";
-import {
-  STATUS_PROCESSO_LABEL,
-  STATUS_CONTRATO_LABEL,
-  STATUS_RELATORIO_LABEL,
-} from "@/lib/api/types";
-import type { FormRelatorio, Processo, ProcessoDetail } from "@/lib/api/types";
+import { processos as processosApi, contratos as contratosApi } from "@/lib/api/endpoints";
+import type { Processo, ProcessoDetail } from "@/lib/api/types";
 import { RoadmapTimeline, type EvaluationItem } from "@/components/roadmap-timeline";
 
 export const Route = createFileRoute("/dashboard/aluno/")({
@@ -111,7 +101,6 @@ function DashboardAluno() {
   const [iniciarOpen, setIniciarOpen] = useState(false);
   const [empresa, setEmpresa] = useState("");
   const [uploadContratoOpen, setUploadContratoOpen] = useState<number | null>(null);
-  const [uploadRelatorioOpen, setUploadRelatorioOpen] = useState<number | null>(null);
 
   const iniciarProcesso = useMutation({
     mutationFn: (data: { nome_empresa: string }) => processosApi.criar(data),
@@ -131,17 +120,6 @@ function DashboardAluno() {
       queryClient.invalidateQueries({ queryKey: ["processos"] });
       toast.success("Contrato enviado e secretaria notificada!");
       setUploadContratoOpen(null);
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
-
-  const enviarRelatorio = useMutation({
-    mutationFn: (data: { processoId: number; form: FormRelatorio }) =>
-      relatoriosApi.enviar(data.processoId, data.form),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["processos"] });
-      toast.success("Relatório enviado e coordenação notificada!");
-      setUploadRelatorioOpen(null);
     },
     onError: (err: Error) => toast.error(err.message),
   });
@@ -236,7 +214,6 @@ function DashboardAluno() {
                 key={proc.id}
                 processo={proc}
                 onUploadContrato={() => setUploadContratoOpen(proc.id)}
-                onUploadRelatorio={() => setUploadRelatorioOpen(proc.id)}
               />
             ))}
           </div>
@@ -262,29 +239,6 @@ function DashboardAluno() {
             )}
           </DialogContent>
         </Dialog>
-
-        {/* Enviar Relatório (Formulário JSON) Dialog */}
-        <Dialog
-          open={uploadRelatorioOpen !== null}
-          onOpenChange={(aberto) => {
-            if (!aberto) setUploadRelatorioOpen(null);
-          }}
-        >
-          <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle>Enviar Relatório de Estágio</DialogTitle>
-            </DialogHeader>
-            <RelatorioForm
-              isPending={enviarRelatorio.isPending}
-              onCancel={() => setUploadRelatorioOpen(null)}
-              onSubmit={(form) => {
-                if (uploadRelatorioOpen !== null) {
-                  enviarRelatorio.mutate({ processoId: uploadRelatorioOpen, form });
-                }
-              }}
-            />
-          </DialogContent>
-        </Dialog>
       </div>
     </AppShell>
   );
@@ -300,12 +254,12 @@ const TOM_ESTILO: Record<Tom, { caixa: string; icone: typeof Upload }> = {
 
 function ProximoPasso({
   passo,
+  processoId,
   onUploadContrato,
-  onUploadRelatorio,
 }: {
   passo: Passo;
+  processoId: number;
   onUploadContrato: () => void;
-  onUploadRelatorio: () => void;
 }) {
   const estilo = TOM_ESTILO[passo.tom];
   const Icone = estilo.icone;
@@ -325,14 +279,21 @@ function ProximoPasso({
               {passo.motivo}
             </p>
           )}
-          {passo.acao && (
-            <Button
-              size="sm"
-              className="mt-3 gap-2"
-              onClick={passo.acao === "contrato" ? onUploadContrato : onUploadRelatorio}
-            >
+          {passo.acao === "contrato" && (
+            <Button size="sm" className="mt-3 gap-2" onClick={onUploadContrato}>
               <Upload className="h-3.5 w-3.5" />
-              {passo.acao === "contrato" ? "Enviar contrato (PDF)" : "Preencher relatório"}
+              Enviar contrato (PDF)
+            </Button>
+          )}
+          {passo.acao === "relatorio" && (
+            <Button size="sm" className="mt-3 gap-2" asChild>
+              <Link
+                to="/dashboard/aluno/relatorio/$processoId/novo"
+                params={{ processoId: String(processoId) }}
+              >
+                <FileText className="h-3.5 w-3.5" />
+                Preencher relatório
+              </Link>
             </Button>
           )}
         </div>
@@ -344,11 +305,9 @@ function ProximoPasso({
 function ProcessoCard({
   processo,
   onUploadContrato,
-  onUploadRelatorio,
 }: {
   processo: Processo;
   onUploadContrato: () => void;
-  onUploadRelatorio: () => void;
 }) {
   const [showHistorico, setShowHistorico] = useState(false);
   const { data: detalhe } = useQuery({
@@ -363,13 +322,11 @@ function ProcessoCard({
     detalhe?.contrato && detalhe.contrato.length > 0
       ? detalhe.contrato[detalhe.contrato.length - 1]
       : null;
-  const canUploadContrato = !ultimoContrato || ultimoContrato.status === "reprovado";
 
   const ultimoRelatorio =
     detalhe?.relatorio && detalhe.relatorio.length > 0
       ? detalhe.relatorio[detalhe.relatorio.length - 1]
       : null;
-  const canUploadRelatorio = !ultimoRelatorio || ultimoRelatorio.status === "reprovado";
 
   return (
     <Card className="overflow-hidden">
@@ -461,8 +418,8 @@ function ProcessoCard({
       <div className="p-6">
         <ProximoPasso
           passo={proximoPasso(processo, ultimoContrato, ultimoRelatorio)}
+          processoId={processo.id}
           onUploadContrato={onUploadContrato}
-          onUploadRelatorio={onUploadRelatorio}
         />
 
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm my-5">

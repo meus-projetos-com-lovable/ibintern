@@ -30,6 +30,15 @@ function RelatorioDetalhe() {
 
   // O parâmetro é o id do relatório (não a posição na lista), então o link continua válido.
   const relatorio = processo?.relatorio?.find((r) => String(r.id) === relatorioId);
+  const ultimoRelatorio =
+    processo?.relatorio && processo.relatorio.length > 0
+      ? processo.relatorio[processo.relatorio.length - 1]
+      : null;
+  const podeReenviar =
+    relatorio?.status === "reprovado" &&
+    ultimoRelatorio?.id === relatorio.id &&
+    processo?.status !== "concluido" &&
+    processo?.status !== "cancelado";
 
   if (isLoading) {
     return (
@@ -102,7 +111,21 @@ function RelatorioDetalhe() {
         <PageHeader
           title="Relatório de Estágio"
           description={`Processo #${processoId} — ${processo.nome_empresa}`}
-          action={<StatusBadge status={relatorio.status} />}
+          action={
+            <div className="flex items-center gap-3">
+              <StatusBadge status={relatorio.status} />
+              {podeReenviar && (
+                <Button size="sm" className="gap-2" asChild>
+                  <Link
+                    to="/dashboard/aluno/relatorio/$processoId/novo"
+                    params={{ processoId: String(processo.id) }}
+                  >
+                    <FileText className="h-3.5 w-3.5" /> Reenviar relatório
+                  </Link>
+                </Button>
+              )}
+            </div>
+          }
         />
 
         <div className="grid lg:grid-cols-[1fr_360px] gap-6">

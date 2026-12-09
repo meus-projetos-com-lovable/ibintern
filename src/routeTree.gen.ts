@@ -22,6 +22,7 @@ import { Route as InboxCoordenadorRouteImport } from './routes/inbox.coordenador
 import { Route as DashboardAlunoIndexRouteImport } from './routes/dashboard.aluno.index'
 import { Route as DashboardAlunoContratoProcessoIdRouteImport } from './routes/dashboard.aluno.contrato.$processoId'
 import { Route as DashboardAlunoRelatorioProcessoIdRelatorioIdRouteImport } from './routes/dashboard.aluno.relatorio.$processoId.$relatorioId'
+import { Route as DashboardAlunoRelatorioProcessoIdNovoRouteImport } from './routes/dashboard.aluno.relatorio.$processoId.novo'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -90,6 +91,12 @@ const DashboardAlunoRelatorioProcessoIdRelatorioIdRoute =
     path: '/relatorio/$processoId/$relatorioId',
     getParentRoute: () => DashboardAlunoRoute,
   } as any)
+const DashboardAlunoRelatorioProcessoIdNovoRoute =
+  DashboardAlunoRelatorioProcessoIdNovoRouteImport.update({
+    id: '/relatorio/$processoId/novo',
+    path: '/relatorio/$processoId/novo',
+    getParentRoute: () => DashboardAlunoRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -105,6 +112,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/aluno/': typeof DashboardAlunoIndexRoute
   '/dashboard/aluno/contrato/$processoId': typeof DashboardAlunoContratoProcessoIdRoute
   '/dashboard/aluno/relatorio/$processoId/$relatorioId': typeof DashboardAlunoRelatorioProcessoIdRelatorioIdRoute
+  '/dashboard/aluno/relatorio/$processoId/novo': typeof DashboardAlunoRelatorioProcessoIdNovoRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -119,6 +127,7 @@ export interface FileRoutesByTo {
   '/dashboard/aluno': typeof DashboardAlunoIndexRoute
   '/dashboard/aluno/contrato/$processoId': typeof DashboardAlunoContratoProcessoIdRoute
   '/dashboard/aluno/relatorio/$processoId/$relatorioId': typeof DashboardAlunoRelatorioProcessoIdRelatorioIdRoute
+  '/dashboard/aluno/relatorio/$processoId/novo': typeof DashboardAlunoRelatorioProcessoIdNovoRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -135,6 +144,7 @@ export interface FileRoutesById {
   '/dashboard/aluno/': typeof DashboardAlunoIndexRoute
   '/dashboard/aluno/contrato/$processoId': typeof DashboardAlunoContratoProcessoIdRoute
   '/dashboard/aluno/relatorio/$processoId/$relatorioId': typeof DashboardAlunoRelatorioProcessoIdRelatorioIdRoute
+  '/dashboard/aluno/relatorio/$processoId/novo': typeof DashboardAlunoRelatorioProcessoIdNovoRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -152,6 +162,7 @@ export interface FileRouteTypes {
     | '/dashboard/aluno/'
     | '/dashboard/aluno/contrato/$processoId'
     | '/dashboard/aluno/relatorio/$processoId/$relatorioId'
+    | '/dashboard/aluno/relatorio/$processoId/novo'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -166,6 +177,7 @@ export interface FileRouteTypes {
     | '/dashboard/aluno'
     | '/dashboard/aluno/contrato/$processoId'
     | '/dashboard/aluno/relatorio/$processoId/$relatorioId'
+    | '/dashboard/aluno/relatorio/$processoId/novo'
   id:
     | '__root__'
     | '/'
@@ -181,6 +193,7 @@ export interface FileRouteTypes {
     | '/dashboard/aluno/'
     | '/dashboard/aluno/contrato/$processoId'
     | '/dashboard/aluno/relatorio/$processoId/$relatorioId'
+    | '/dashboard/aluno/relatorio/$processoId/novo'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -289,6 +302,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardAlunoRelatorioProcessoIdRelatorioIdRouteImport
       parentRoute: typeof DashboardAlunoRoute
     }
+    '/dashboard/aluno/relatorio/$processoId/novo': {
+      id: '/dashboard/aluno/relatorio/$processoId/novo'
+      path: '/relatorio/$processoId/novo'
+      fullPath: '/dashboard/aluno/relatorio/$processoId/novo'
+      preLoaderRoute: typeof DashboardAlunoRelatorioProcessoIdNovoRouteImport
+      parentRoute: typeof DashboardAlunoRoute
+    }
   }
 }
 
@@ -296,6 +316,7 @@ interface DashboardAlunoRouteChildren {
   DashboardAlunoIndexRoute: typeof DashboardAlunoIndexRoute
   DashboardAlunoContratoProcessoIdRoute: typeof DashboardAlunoContratoProcessoIdRoute
   DashboardAlunoRelatorioProcessoIdRelatorioIdRoute: typeof DashboardAlunoRelatorioProcessoIdRelatorioIdRoute
+  DashboardAlunoRelatorioProcessoIdNovoRoute: typeof DashboardAlunoRelatorioProcessoIdNovoRoute
 }
 
 const DashboardAlunoRouteChildren: DashboardAlunoRouteChildren = {
@@ -303,6 +324,8 @@ const DashboardAlunoRouteChildren: DashboardAlunoRouteChildren = {
   DashboardAlunoContratoProcessoIdRoute: DashboardAlunoContratoProcessoIdRoute,
   DashboardAlunoRelatorioProcessoIdRelatorioIdRoute:
     DashboardAlunoRelatorioProcessoIdRelatorioIdRoute,
+  DashboardAlunoRelatorioProcessoIdNovoRoute:
+    DashboardAlunoRelatorioProcessoIdNovoRoute,
 }
 
 const DashboardAlunoRouteWithChildren = DashboardAlunoRoute._addFileChildren(
