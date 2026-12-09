@@ -66,6 +66,7 @@ jobs:
   e2e:
     name: Ponta a ponta (Playwright)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     needs: [qualidade]
     env:
       DEBUG: "True"
@@ -115,7 +116,9 @@ jobs:
           uv sync --frozen --no-group docs
           uv run python manage.py migrate --noinput
           uv run python seed.py
-          uv run python manage.py runserver 127.0.0.1:8000 --noreload > ../api.log 2>&1 &
+          # Python do .venv direto (e não `uv run`): um processo em segundo plano dentro do
+          # `uv run` segura o cache do uv, e a limpeza do setup-uv no fim do job trava esperando.
+          .venv/bin/python manage.py runserver 127.0.0.1:8000 --noreload > ../api.log 2>&1 &
 
       - name: Instala Node
         uses: actions/setup-node@v4
@@ -141,6 +144,10 @@ jobs:
 
       - name: Executa os testes de ponta a ponta
         run: npx playwright test
+
+      - name: Encerra os servidores
+        if: always()
+        run: pkill -f "manage.py runserver" || true; pkill -f vite || true
 
       - name: Guarda o relatório em caso de falha
         if: failure()
