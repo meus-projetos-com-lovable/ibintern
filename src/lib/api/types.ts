@@ -5,19 +5,10 @@
 // ── Backend enum values (lowercase, matching Django TextChoices) ─────
 
 export type StatusProcesso =
-  | "aberto"
-  | "pendente"
-  | "em_andamento"
-  | "reprovado"
-  | "concluido"
-  | "cancelado";
+  "aberto" | "pendente" | "em_andamento" | "reprovado" | "concluido" | "cancelado";
 export type StatusContrato = "pendente" | "analise_sec" | "aprovado" | "reprovado";
 export type StatusRelatorio =
-  | "aguardando_validacao"
-  | "pendente"
-  | "analise_coord"
-  | "aprovado"
-  | "reprovado";
+  "aguardando_validacao" | "pendente" | "analise_coord" | "aprovado" | "reprovado";
 export type Veredito = "aprovado" | "reprovado";
 export type Unidade = "barra" | "botafogo";
 

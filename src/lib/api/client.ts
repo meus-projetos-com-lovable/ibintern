@@ -2,7 +2,10 @@ import type { ApiError } from "./types";
 
 // ── Configuration ───────────────────────────────────────────────────
 // Django dev server runs at 8000 by default
-const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
+export const BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000").replace(
+  /\/+$/,
+  "",
+);
 
 // ── Token management (JWT access + refresh) ─────────────────────────
 const ACCESS_KEY = "ibintern-access-token";
