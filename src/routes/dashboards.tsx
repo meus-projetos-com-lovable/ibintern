@@ -40,6 +40,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ExportacoesPainel } from "@/components/exportacoes-painel";
 import { dashboard } from "@/lib/api/endpoints";
 import type { ContagemStatus, DashboardIndicadores } from "@/lib/api/types";
 
@@ -135,6 +136,13 @@ function validarBusca(search: Record<string, unknown>): BuscaIndicadores {
 
 const TODOS = "todos";
 
+/** Texto curto com os filtros de curso/unidade aplicados (usado no painel de exportação). */
+function descricaoFiltrosAtivos(busca: BuscaIndicadores, data?: DashboardIndicadores) {
+  const curso = data?.filtros?.cursos_disponiveis.find((c) => c.id === busca.curso)?.nome;
+  const unidade = data?.filtros?.unidades_disponiveis.find((u) => u.id === busca.unidade)?.nome;
+  return [curso, unidade && `Unidade ${unidade}`].filter(Boolean).join(" · ") || undefined;
+}
+
 // ── Página ─────────────────────────────────────────────────────────────────────
 
 function DashboardsPage() {
@@ -165,16 +173,26 @@ function DashboardsPage() {
           title="Indicadores"
           description={descricao}
           action={
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-2"
-              onClick={() => refetch()}
-              disabled={isFetching}
-            >
-              <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} />
-              Atualizar
-            </Button>
+            <div className="flex items-center gap-2">
+              {user && (
+                <ExportacoesPainel
+                  role={user.role}
+                  curso={busca.curso}
+                  unidade={busca.unidade}
+                  descricaoFiltros={descricaoFiltrosAtivos(busca, data)}
+                />
+              )}
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-2"
+                onClick={() => refetch()}
+                disabled={isFetching}
+              >
+                <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} />
+                Atualizar
+              </Button>
+            </div>
           }
         />
 

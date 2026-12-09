@@ -327,3 +327,20 @@ export interface DashboardIndicadores {
     avaliacoes: ResumoAvaliacoes;
   };
 }
+
+// ── Exportações ──────────────────────────────────────────────────────
+export type TipoExportacao = "contratos" | "relatorios" | "processos_csv";
+export type StatusExportacao = "pendente" | "processando" | "concluida" | "falhou" | "expirada";
+
+export interface Exportacao {
+  id: string;
+  tipo: TipoExportacao;
+  tipo_label: string;
+  status: StatusExportacao;
+  status_label: string;
+  filtros: { status?: string; curso?: number; unidade?: string };
+  total_itens: number;
+  criado_em: string;
+  concluido_em: string | null;
+  expira_em: string | null;
+}

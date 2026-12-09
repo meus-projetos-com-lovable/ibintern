@@ -1,8 +1,10 @@
-import { apiFetch, apiFetchAll, apiUpload, apiDownloadUrl } from "./client";
+import { abrirLink, apiFetch, apiFetchAll, apiUpload, type LinkDownload } from "./client";
 import type {
   Aluno,
   Contrato,
   DashboardIndicadores,
+  Exportacao,
+  TipoExportacao,
   HistoricoAvaliacaoContrato,
   HistoricoAvaliacaoRelatorio,
   HorarioSlot,
@@ -143,7 +145,7 @@ export const processos = {
 // ── Contratos ────────────────────────────────────────────────────────
 // POST   /processo/<id>/contrato/           → upload contrato (multipart)
 // POST   /contrato/avaliar/                 → avaliar contrato
-// GET    /contrato/<id>/download/           → binary PDF
+// GET    /contrato/<id>/download/?modo=     → link temporário para o PDF
 // PATCH  /processo/<id>/contrato/atualizar/ → atualizar dados extraídos
 // PATCH  /processo/<id>/reprovar/           → reprovar contrato com justificativa
 
@@ -165,7 +167,12 @@ export const contratos = {
     justificativa?: string;
   }) => apiFetch<{ message: string }>("/contrato/avaliar/", { method: "POST", body: data }),
 
-  download: (contratoId: number) => apiDownloadUrl(`/contrato/${contratoId}/download/`),
+  /** Link temporário para exibir o PDF num <iframe> (pré-visualização). */
+  linkVisualizacao: (contratoId: number) =>
+    apiFetch<LinkDownload>(`/contrato/${contratoId}/download/?modo=inline`).then((l) => l.url),
+
+  /** Baixa o PDF do contrato (o arquivo vem direto do armazenamento). */
+  baixar: (contratoId: number) => abrirLink(`/contrato/${contratoId}/download/`),
 
   atualizar: (processoId: number, data: Record<string, unknown>) =>
     apiFetch<Record<string, unknown>>(`/processo/${processoId}/contrato/atualizar/`, {
@@ -186,6 +193,9 @@ export const contratos = {
 // PATCH  /processo/<id>/relatorio/atualizar/ → atualizar título/corpo
 
 export const relatorios = {
+  /** Baixa o PDF do relatório (o arquivo vem direto do armazenamento). */
+  baixar: (relatorioId: number) => abrirLink(`/relatorio/${relatorioId}/download/`),
+
   upload: (processoId: number, arquivo: File) => {
     const formData = new FormData();
     formData.append("arquivo", arquivo);
@@ -241,4 +251,15 @@ export const dashboard = {
     if (filtros.unidade) params.set("unidade", filtros.unidade);
     return apiFetch<DashboardIndicadores>(`/dashboard/indicadores/?${params.toString()}`);
   },
+};
+
+// ── Exportações (geradas em segundo plano) ───────────────────────────
+// POST /exportacoes/                 → 202, pedido registrado
+// GET  /exportacoes/                 → minhas exportações
+// GET  /exportacoes/<id>/download/   → link temporário do arquivo
+export const exportacoes = {
+  listar: () => apiFetch<Exportacao[]>("/exportacoes/"),
+  pedir: (pedido: { tipo: TipoExportacao; status?: string; curso?: number; unidade?: string }) =>
+    apiFetch<Exportacao>("/exportacoes/", { method: "POST", body: pedido }),
+  baixar: (id: string) => abrirLink(`/exportacoes/${id}/download/`),
 };

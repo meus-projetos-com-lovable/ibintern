@@ -64,6 +64,22 @@ test.describe("Secretaria", () => {
     await expect(page.getByText("Alunos estagiando").first()).toBeVisible();
   });
 
+  test("exporta a planilha de processos e baixa pelo link temporário", async ({ page }) => {
+    await entrar(page, "sec01");
+    await abrir(page, "/dashboards");
+    await page.getByRole("button", { name: "Exportar" }).click();
+    const painel = page.getByRole("dialog", { name: "Exportar dados" });
+    await painel.getByLabel(/Planilha de processos/).check();
+    await painel.getByRole("button", { name: "Pedir exportação" }).click();
+
+    // O arquivo é gerado em segundo plano; a lista se atualiza sozinha até ficar pronto.
+    const baixar = painel.getByRole("button", { name: "Baixar exportação" }).first();
+    await expect(baixar).toBeVisible({ timeout: 20_000 });
+    const download = page.waitForEvent("download");
+    await baixar.click();
+    expect((await download).suggestedFilename()).toMatch(/\.csv$/);
+  });
+
   test("indicadores: abas e filtros ficam no endereço e sobrevivem ao F5", async ({ page }) => {
     await entrar(page, "sec01");
     await abrir(page, "/dashboards");

@@ -297,7 +297,7 @@ function ProcessoDetailPanel({
   );
   const { data: contratoUrl } = useQuery({
     queryKey: ["contratos", "download", contratoAtivo?.id],
-    queryFn: () => contratosApi.download(contratoAtivo!.id),
+    queryFn: () => contratosApi.linkVisualizacao(contratoAtivo!.id),
     enabled: !!contratoAtivo?.id && isSecretaria,
   });
 

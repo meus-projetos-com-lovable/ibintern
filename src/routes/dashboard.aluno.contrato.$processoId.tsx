@@ -54,7 +54,7 @@ function ContratoDetalhe() {
   // Download URL for the latest contrato — now we have the ID
   const { data: downloadUrl } = useQuery({
     queryKey: ["contratos", "download", contratoAtivo?.id],
-    queryFn: () => contratosApi.download(contratoAtivo!.id),
+    queryFn: () => contratosApi.linkVisualizacao(contratoAtivo!.id),
     enabled: !!contratoAtivo?.id,
   });
 
@@ -183,11 +183,9 @@ function ContratoDetalhe() {
                 <Button
                   className="w-full gap-2"
                   onClick={() => {
-                    const a = document.createElement("a");
-                    a.href = downloadUrl;
-                    a.download = `contrato_${contratoAtivo.id}.pdf`;
-                    a.click();
-                    toast.success("Download iniciado.");
+                    contratosApi
+                      .baixar(contratoAtivo.id)
+                      .catch(() => toast.error("Não foi possível baixar o contrato agora."));
                   }}
                 >
                   <Download className="h-4 w-4" /> Baixar PDF

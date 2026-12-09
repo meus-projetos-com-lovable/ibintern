@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiRequestError, apiFetch, getAccessToken, mensagemDeErro, setTokens } from "./client";
+import {
+  ApiRequestError,
+  abrirLink,
+  apiFetch,
+  getAccessToken,
+  mensagemDeErro,
+  setTokens,
+} from "./client";
 
 function resposta(status: number, corpo: unknown = {}, headers: Record<string, string> = {}) {
   return new Response(JSON.stringify(corpo), {
@@ -86,5 +93,33 @@ describe("apiFetch", () => {
     );
     const erro = (await apiFetch("/x/").catch((e) => e)) as ApiRequestError;
     expect(erro.message).toContain("código: abcdef12");
+  });
+});
+
+describe("abrirLink", () => {
+  it("pede o link temporário à API e abre a URL devolvida", async () => {
+    setTokens("access", "refresh");
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        resposta(200, { url: "https://arquivos.exemplo/abc?assinatura=1", expira_em: "x" }),
+      ),
+    );
+    await abrirLink("/contrato/1/download/");
+    expect(assign).toHaveBeenCalledWith("https://arquivos.exemplo/abc?assinatura=1");
+  });
+
+  it("não abre nada quando a API recusa", async () => {
+    setTokens("access", "refresh");
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => resposta(404, { detail: "Não encontrado." })),
+    );
+    await expect(abrirLink("/contrato/1/download/")).rejects.toBeInstanceOf(ApiRequestError);
+    expect(assign).not.toHaveBeenCalled();
   });
 });

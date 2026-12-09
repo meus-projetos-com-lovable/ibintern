@@ -188,16 +188,18 @@ export async function apiUpload<T>(path: string, formData: FormData): Promise<T>
   return tratarResposta<T>(response);
 }
 
-// ── Download helper (returns blob URL) ──────────────────────────────
-/** Devolve uma URL de blob; quem chama deve liberar com URL.revokeObjectURL quando não precisar mais. */
-export async function apiDownloadUrl(path: string): Promise<string> {
-  const response = await requisitar(path, { method: "GET" });
-  if (!response.ok) {
-    throw new ApiRequestError({
-      status: response.status,
-      message: `Erro ao baixar arquivo (${response.status})`,
-    });
-  }
-  const blob = await response.blob();
-  return URL.createObjectURL(blob);
+// ── Downloads ───────────────────────────────────────────────────────
+/**
+ * A API não envia os bytes dos PDFs: ela devolve um link temporário (alguns minutos),
+ * e o navegador baixa direto do armazenamento. Assim o download não ocupa a API.
+ */
+export interface LinkDownload {
+  url: string;
+  expira_em: string;
+}
+
+/** Pede um link temporário e abre o download (ou a visualização) no navegador. */
+export async function abrirLink(path: string): Promise<void> {
+  const { url } = await apiFetch<LinkDownload>(path);
+  window.location.assign(url);
 }
